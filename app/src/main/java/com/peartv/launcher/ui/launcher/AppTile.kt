@@ -51,7 +51,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import com.peartv.launcher.R
 import com.peartv.launcher.domain.model.TvApp
 import com.peartv.launcher.domain.repository.LaunchOrigin
 import com.peartv.launcher.ui.focus.TvTilt
@@ -60,7 +59,7 @@ import com.peartv.launcher.ui.motion.TvSprings
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-/** User-supplied tile art override (`design/settings-{light,dark}.png`) replaces the real Android TV Settings app's own icon/banner — see the `packageName` check below. Not `private`: [HeroBanner]'s Tier 2 fallback needs the same override for its own backdrop (same package, no import needed — same file package). */
+/** Package name of the real Android TV Settings app. Its tile is intercepted to open PearTV's own settings, and its art is replaced via [tileArtOverrideFor]. Not `private`: [HeroBanner] and [TileArtOverrides] share it. */
 const val SystemSettingsPackageName = "com.android.tv.settings"
 
 /**
@@ -308,15 +307,13 @@ fun AppTile(
                     scaleY = ArtParallaxOverscan
                 }
             val banner = app.banner
-            if (app.packageName == SystemSettingsPackageName) {
-                // User-supplied override (`design/settings-{light,dark}.png`)
-                // for the real Android TV Settings app's own tile — the only
-                // app-specific icon override in this codebase, deliberately
-                // scoped to this one package rather than a general mechanism
-                // nothing else has asked for yet.
-                val isDarkBackground = MaterialTheme.colorScheme.background.luminance() < 0.5f
+            val isDarkBackground = MaterialTheme.colorScheme.background.luminance() < 0.5f
+            val artOverride = tileArtOverrideFor(app.packageName, isDarkBackground)
+            if (artOverride != null) {
+                // Bundled art for apps listed in TileArtOverrides.kt, drawn
+                // instead of the banner the app declares for itself.
                 Image(
-                    painter = painterResource(if (isDarkBackground) R.drawable.settings_tile_dark else R.drawable.settings_tile_light),
+                    painter = painterResource(artOverride),
                     contentDescription = app.label,
                     contentScale = ContentScale.Crop,
                     modifier = artModifier,

@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
-import com.peartv.launcher.R
 import com.peartv.launcher.domain.model.TmdbBackdrop
 import com.peartv.launcher.domain.model.TvApp
 import com.peartv.launcher.ui.motion.kenBurns
@@ -131,6 +130,8 @@ fun HeroBanner(
     trayClearance: Dp = TopShelfTrayHeight,
 ) {
     val backgroundColor = MaterialTheme.colorScheme.background
+    val isDarkBackground = backgroundColor.luminance() < 0.5f
+    val heroArtOverride = activeApp?.let { tileArtOverrideFor(it.packageName, isDarkBackground) }
     Box(
         modifier = modifier
             .background(backgroundColor)
@@ -165,15 +166,12 @@ fun HeroBanner(
                         .fillMaxSize()
                         .kenBurns(),
                 )
-            } else if (activeApp?.packageName == SystemSettingsPackageName) {
-                // Same override as AppTile's tile art — the Tier 2 fallback
-                // here was still drawing the real Settings app's own banner
-                // bitmap (confirmed on-device: focusing the Settings tile
-                // showed its unmodified icon as the hero backdrop, the one
-                // place this override was missed).
-                val isDarkBackground = MaterialTheme.colorScheme.background.luminance() < 0.5f
+            } else if (heroArtOverride != null) {
+                // Same override as AppTile's tile art — without it the Tier 2
+                // fallback below draws the app's own banner bitmap as the
+                // hero backdrop instead.
                 Image(
-                    painter = painterResource(if (isDarkBackground) R.drawable.settings_tile_dark else R.drawable.settings_tile_light),
+                    painter = painterResource(heroArtOverride),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
