@@ -1,5 +1,7 @@
 package com.peartv.launcher.ui.launcher
 
+import com.peartv.launcher.ui.motion.rememberKenBurnsProgress
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
@@ -38,6 +40,9 @@ class GlassArtworkHost {
 
     /** False while the hero is collapsing or collapsed, when only a capture of the screen is accurate. */
     var heroResting by mutableStateOf(false)
+
+    /** True while the artwork sits on its own surface, out of reach of any capture of the screen. */
+    var surfaceActive by mutableStateOf(false)
 }
 
 val LocalGlassArtworkHost = staticCompositionLocalOf<GlassArtworkHost?> { null }
@@ -61,6 +66,34 @@ fun PublishGlassArtwork(model: String, active: Boolean, pan: State<Float>?, fade
         onDispose {
             if (published != null && host.artwork === published) host.artwork = null
         }
+    }
+}
+
+/**
+ * A full-screen panning artwork: [sharp] draws it within the app window, with
+ * the pan it is given. With the surface experiment on, an artwork that is
+ * [settled] on a resting hero moves to its own surface instead, and the glass
+ * over it holds still, since following the pan would redraw the window.
+ */
+@Composable
+fun PanningArtwork(
+    model: String,
+    settled: Boolean,
+    sharp: @Composable (pan: State<Float>) -> Unit,
+) {
+    val host = LocalGlassArtworkHost.current
+    val onSurface = LocalRenderTuning.current.artSurface && settled && host?.heroResting == true
+    if (onSurface) {
+        PublishGlassArtwork(model, active = true, pan = null, fades = topShelfFades())
+        // The in-window copy stays underneath, unmoving, until the surface has
+        // loaded and covers it.
+        val still = remember { mutableFloatStateOf(0f) }
+        sharp(still)
+        SurfaceArtwork(model, startAt = 0f)
+    } else {
+        val pan = rememberKenBurnsProgress()
+        PublishGlassArtwork(model, settled, pan, topShelfFades())
+        sharp(pan)
     }
 }
 

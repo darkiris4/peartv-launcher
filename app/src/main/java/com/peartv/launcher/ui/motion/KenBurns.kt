@@ -27,7 +27,7 @@ private const val KenBurnsPanFraction = 0.02f
 private const val HalfFrameMillis = 8L
 
 /** One full zoom-in-then-out cycle — slow and long on purpose (real Ken Burns pacing, not a UI micro-interaction). */
-private const val KenBurnsCycleMillis = 14000
+const val KenBurnsCycleMillis = 14000
 
 /**
  * A slow, continuous, looping zoom+pan on whatever this modifier is applied

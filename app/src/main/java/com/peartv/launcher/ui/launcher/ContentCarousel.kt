@@ -479,16 +479,16 @@ private fun PosterBackdrop(
             val isLandscape = resolvedArtwork.width > 0 && resolvedArtwork.height > 0 &&
                 resolvedArtwork.width.toFloat() / resolvedArtwork.height >= LandscapeAspectRatioThreshold
             if (isLandscape) {
-                val progress = rememberKenBurnsProgress()
-                PublishGlassArtwork(resolvedArtwork.url, settled, progress, topShelfFades())
-                AsyncImage(
-                    model = resolvedArtwork.url,
-                    contentDescription = program.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .kenBurnsTransform(progress),
-                )
+                PanningArtwork(resolvedArtwork.url, settled) { pan ->
+                    AsyncImage(
+                        model = resolvedArtwork.url,
+                        contentDescription = program.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .kenBurnsTransform(pan),
+                    )
+                }
             } else {
                 PortraitPosterBackdrop(
                     resolvedArtwork.url,
@@ -513,16 +513,16 @@ private fun PosterBackdrop(
                 )
             }
             program.posterAspectRatio >= LandscapeAspectRatioThreshold -> {
-                val progress = rememberKenBurnsProgress()
-                PublishGlassArtwork(posterUri, settled, progress, topShelfFades())
-                AsyncImage(
-                    model = posterUri,
-                    contentDescription = program.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .kenBurnsTransform(progress),
-                )
+                PanningArtwork(posterUri, settled) { pan ->
+                    AsyncImage(
+                        model = posterUri,
+                        contentDescription = program.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .kenBurnsTransform(pan),
+                    )
+                }
             }
             else -> {
                 PortraitPosterBackdrop(posterUri, program.title, program.posterAspectRatio)

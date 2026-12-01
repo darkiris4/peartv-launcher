@@ -575,7 +575,9 @@ fun LauncherScreen(
                     // content is already fading toward transparent, so the
                     // layer freezes on the last *full-opacity* frame, which
                     // is what the collapsed dock/grid backdrops blur.
-                    capturing = expansionProgress > HeroRestingProgress,
+                    // A surface punches a hole in whatever it is drawn into, which
+                    // must be the window itself rather than a captured layer.
+                    capturing = expansionProgress > HeroRestingProgress && glassHost?.surfaceActive != true,
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     if (expansionProgress > 0f) {

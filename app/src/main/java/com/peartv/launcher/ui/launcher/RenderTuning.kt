@@ -15,6 +15,8 @@ import com.peartv.launcher.ui.motion.DefaultPanRate
  *   the reference for what the glass costs.
  * @property cachedGlass `peartv_cached_glass`: glass over panning artwork draws
  *   a copy blurred once per image instead of blurring every frame.
+ * @property artSurface `peartv_art_surface`: 1 pans resting full-screen
+ *   artwork on its own display layer (experimental, off by default).
  * @property panFps `peartv_pan_fps`: artwork pan steps per second; 0 holds the
  *   artwork still.
  * @property idlePanFps `peartv_pan_idle_fps`: pan steps per second once
@@ -26,6 +28,7 @@ import com.peartv.launcher.ui.motion.DefaultPanRate
 data class RenderTuning(
     val glass: Boolean = true,
     val cachedGlass: Boolean = true,
+    val artSurface: Boolean = false,
     val panFps: Int = DefaultPanRate,
     val idlePanFps: Int = DefaultPanRate,
     val idleAfterSeconds: Int = 30,
@@ -39,6 +42,7 @@ data class RenderTuning(
             return RenderTuning(
                 glass = value("peartv_glass", 1) != 0,
                 cachedGlass = value("peartv_cached_glass", 1) != 0,
+                artSurface = value("peartv_art_surface", 0) != 0,
                 panFps = panFps,
                 idlePanFps = value("peartv_pan_idle_fps", panFps).coerceIn(0, 60),
                 idleAfterSeconds = value("peartv_pan_idle_after_s", 30).coerceAtLeast(1),
