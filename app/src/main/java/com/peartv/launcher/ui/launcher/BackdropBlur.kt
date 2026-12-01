@@ -167,10 +167,10 @@ fun Modifier.backdropBlur(
     var originInWindow by remember { mutableStateOf(Offset.Zero) }
     val host = LocalGlassArtworkHost.current
     val screen = LocalWindowInfo.current.containerSize
-    // Clear glass replaces the light frosted panel; the heavy collapsed blur stays.
-    val liquid = cornerRadius != null &&
-        isLiquidGlass() &&
-        blurRadius <= DockBlurRadius + 0.5.dp
+    // Clear glass replaces the light frosted panel and eases into the heavy
+    // collapsed frost as the blur grows towards it.
+    val amount = if (cornerRadius != null && isLiquidGlass()) liquidAmount(blurRadius) else 0f
+    val liquid = amount > 0f
     val pane = remember(liquid) { if (liquid) LiquidGlassShader() else null }
     val panePaint = remember { Paint() }
     val paneMatrix = remember { Matrix() }
@@ -214,22 +214,33 @@ fun Modifier.backdropBlur(
                         drawIntoCanvas { it.nativeCanvas.drawRect(0f, 0f, size.width, size.height, panePaint) }
                     }
                 }
-                // Live: the capture, with a margin for the edge to bend inwards.
-                val reach = ceil(pane.reach(screenWidth)).toInt()
+                // Live: the capture, with a margin for the edge and the blur to draw on.
+                val frost = LiquidGlassSpec.Frost * screenWidth / 1920f
+                // The deviation the quarter-size frosted blur would have here.
+                val frosted = (0.57735f * blurRadius.toPx() / BlurDownscale + 0.5f) * BlurDownscale
+                val remaining = 1f - amount
+                val deviation = frost + (frosted - frost).coerceAtLeast(0f) * remaining * remaining
+                val reach = ceil(pane.reach(screenWidth, amount, deviation)).toInt()
+                // Only what is on screen is recorded: beyond it the layer would
+                // be empty, and the blur would draw that darkness into the pane.
+                val left = (originInWindow.x - reach).coerceAtLeast(0f).toInt()
+                val top = (originInWindow.y - reach).coerceAtLeast(0f).toInt()
+                val right = ceil(originInWindow.x + size.width + reach).toInt().coerceAtMost(screen.width)
+                val bottom = ceil(originInWindow.y + size.height + reach).toInt().coerceAtMost(screen.height)
+                val area = IntSize((right - left).coerceAtLeast(0), (bottom - top).coerceAtLeast(0))
                 pane.shape(
                     size, radius, screen.toSize(), originInWindow.x, originInWindow.y,
-                    reach.toFloat(), reach.toFloat(),
+                    originInWindow.x - left, originInWindow.y - top, amount, tint.toArgb(),
                 )
-                scratch.renderEffect = pane.effect(screenWidth).asComposeRenderEffect()
+                scratch.renderEffect = pane.effect(deviation).asComposeRenderEffect()
                 scratch.clip = true
-                val area = IntSize(ceil(size.width).toInt() + 2 * reach, ceil(size.height).toInt() + 2 * reach)
                 return@drawWithCache onDrawBehind {
-                    scratch.record(size = area) {
-                        translate(reach - originInWindow.x, reach - originInWindow.y) {
-                            drawLayer(source)
+                    if (area.width > 0 && area.height > 0) {
+                        scratch.record(size = area) {
+                            translate(-left.toFloat(), -top.toFloat()) { drawLayer(source) }
                         }
+                        translate(left - originInWindow.x, top - originInWindow.y) { drawLayer(scratch) }
                     }
-                    translate(-reach.toFloat(), -reach.toFloat()) { drawLayer(scratch) }
                 }
             }
             if (cached != null) {
@@ -308,6 +319,10 @@ private fun DrawScope.drawCachedArtwork(artwork: GlassArtwork, origin: Offset, s
 @Composable
 fun Modifier.panelClip(shape: Shape, liquid: Boolean = isLiquidGlass()): Modifier =
     if (liquid) this else clip(shape)
+
+/** How much of the clear glass a panel blurred by [blurRadius] shows: 1 at the dock's light blur, 0 collapsed. */
+fun liquidAmount(blurRadius: Dp): Float =
+    ((CollapsedBlurRadius - blurRadius) / (CollapsedBlurRadius - DockBlurRadius)).coerceIn(0f, 1f)
 
 /** True when panels are drawn as clear glass, which brings its own rim and needs no tint. */
 @Composable

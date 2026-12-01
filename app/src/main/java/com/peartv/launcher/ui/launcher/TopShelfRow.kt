@@ -1,5 +1,6 @@
 package com.peartv.launcher.ui.launcher
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -80,6 +81,8 @@ fun TopShelfRow(
 ) {
     val shape = RoundedCornerShape(TrayCornerRadius)
     val tint = glassTint()
+    // How far the tray is towards clear glass; 0 when it is a frosted panel.
+    val clear = if (isLiquidGlass()) liquidAmount(blurRadius) else 0f
 
     Box(
         modifier = modifier
@@ -89,7 +92,7 @@ fun TopShelfRow(
             // the surface behind it (user-directed) — subtle, and naturally
             // near-invisible on a dark background.
             .shadow(TrayShadowElevation, shape, clip = false)
-            .panelClip(shape, isLiquidGlass() && blurRadius <= DockBlurRadius + 0.5.dp)
+            .panelClip(shape, clear > 0f)
             .backdropBlur(backdropLayer, tint, blurRadius, TrayCornerRadius),
     ) {
         Row(
@@ -134,7 +137,13 @@ fun TopShelfRow(
             }
         }
 
-        if (!isLiquidGlass() || blurRadius > DockBlurRadius + 0.5.dp) LiquidGlassTopHighlight()
+        if (clear == 0f) {
+            LiquidGlassTopHighlight()
+        } else {
+            Box(modifier = Modifier.matchParentSize().clip(shape).alpha(1f - clear)) {
+                LiquidGlassTopHighlight()
+            }
+        }
     }
 
     LaunchedEffect(Unit) {

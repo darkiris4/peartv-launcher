@@ -1,5 +1,7 @@
 package com.peartv.launcher
 
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import com.peartv.launcher.ui.launcher.RenderTuning
 import com.peartv.launcher.ui.launcher.LocalRenderTuning
 import com.peartv.launcher.ui.launcher.LocalGlassArtworkHost
@@ -40,7 +42,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.ImageBitmap
@@ -465,7 +466,12 @@ private fun PearTvLauncherApp(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(24.dp)
-                            .alpha(statusBarAlpha.coerceIn(0f, 1f)),
+                            // Faded without an offscreen layer, whose bounds would
+                            // cut off the picture the clear glass bends into view.
+                            .graphicsLayer {
+                                alpha = statusBarAlpha.coerceIn(0f, 1f)
+                                compositingStrategy = CompositingStrategy.ModulateAlpha
+                            },
                     )
                 }
             }

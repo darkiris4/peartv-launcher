@@ -40,6 +40,7 @@ uniform float glow;
 uniform float lift;
 uniform float2 lowest;
 uniform float2 highest;
+uniform float4 tint;
 
 half4 main(float2 position) {
     float2 relative = position - origin - size * 0.5;
@@ -55,23 +56,31 @@ half4 main(float2 position) {
     float edge = clamp(1.0 - depth / edgeWidth, 0.0, 1.0);
     float2 reached = position + normal * (bend * pow(edge, 2.2));
     // Nothing exists past the screen's edge for the pane to bend into view.
-    float3 colour = content.eval(clamp(reached, lowest, highest)).rgb;
+    // Premultiplied throughout: the picture may be see-through, as while it
+    // fades, and what lies behind the pane has to keep showing.
+    float4 pane = float4(content.eval(clamp(reached, lowest, highest)));
 
-    float luminance = dot(colour, float3(0.2126, 0.7152, 0.0722));
-    colour = mix(colour, float3(1.0), lift * (1.0 - smoothstep(0.2, 0.6, luminance)));
+    float luminance = dot(pane.rgb / max(pane.a, 0.001), float3(0.2126, 0.7152, 0.0722));
+    float raise = lift * (1.0 - smoothstep(0.2, 0.6, luminance));
+    pane = float4(1.0) * raise + pane * (1.0 - raise);
 
     float facing = -(normal.x * 0.45 + normal.y * 0.9);
     float lit = 0.18 + 0.82 * max(facing, 0.0) + 0.45 * max(-facing, 0.0);
-    float highlight = clamp(1.0 - depth / rimWidth, 0.0, 1.0) * lit * rimLight
-        + edge * edge * max(facing, 0.0) * glow;
-    colour += (1.0 - colour) * clamp(highlight, 0.0, 1.0);
-    return half4(half3(clamp(colour, 0.0, 1.0)) * coverage, coverage);
+    float highlight = clamp(
+        clamp(1.0 - depth / rimWidth, 0.0, 1.0) * lit * rimLight + edge * edge * max(facing, 0.0) * glow,
+        0.0, 1.0);
+    pane = float4(1.0) * highlight + pane * (1.0 - highlight);
+    pane = float4(tint.rgb, 1.0) * tint.a + pane * (1.0 - tint.a);
+    return half4(clamp(pane, 0.0, 1.0) * coverage);
 }
 """
 
 /**
  * One pane's shader. The pane covers [size] with corners of [radius], placed at
  * `origin` within whatever supplies the picture behind it.
+ *
+ * `amount` takes the pane from a flat, tinted frost at 0 to clear glass at 1:
+ * bending, rim, glow and lift grow with it while the tint fades out.
  */
 class LiquidGlassShader {
     private val shader = RuntimeShader(Source)
@@ -84,6 +93,8 @@ class LiquidGlassShader {
         paneY: Float,
         originX: Float = 0f,
         originY: Float = 0f,
+        amount: Float = 1f,
+        frostTint: Int = 0,
     ) {
         val unit = screen.width / ReferenceWidth
         // The screen's edges in the coordinates the picture is supplied in.
@@ -97,11 +108,19 @@ class LiquidGlassShader {
         shader.setFloatUniform("size", size.width, size.height)
         shader.setFloatUniform("radius", radius.coerceAtMost(minOf(size.width, size.height) / 2f))
         shader.setFloatUniform("edgeWidth", LiquidGlassSpec.EdgeWidth * unit)
-        shader.setFloatUniform("bend", LiquidGlassSpec.Bend * unit)
-        shader.setFloatUniform("rimLight", LiquidGlassSpec.RimLight)
+        shader.setFloatUniform("bend", LiquidGlassSpec.Bend * unit * amount)
+        shader.setFloatUniform("rimLight", LiquidGlassSpec.RimLight * amount)
         shader.setFloatUniform("rimWidth", LiquidGlassSpec.RimWidth * unit)
-        shader.setFloatUniform("glow", LiquidGlassSpec.InnerGlow)
-        shader.setFloatUniform("lift", LiquidGlassSpec.DarkArtworkLift)
+        shader.setFloatUniform("glow", LiquidGlassSpec.InnerGlow * amount)
+        shader.setFloatUniform("lift", LiquidGlassSpec.DarkArtworkLift * amount)
+        val fade = (android.graphics.Color.alpha(frostTint) * (1f - amount)).toInt()
+        shader.setFloatUniform(
+            "tint",
+            android.graphics.Color.red(frostTint) / 255f,
+            android.graphics.Color.green(frostTint) / 255f,
+            android.graphics.Color.blue(frostTint) / 255f,
+            fade / 255f,
+        )
     }
 
     /** The pane over a picture given as a shader in the pane's own coordinates. */
@@ -110,19 +129,19 @@ class LiquidGlassShader {
         return shader
     }
 
-    /** The pane as an effect over a layer's own content, blurred first. */
-    fun effect(screenWidth: Float): RenderEffect {
-        val frost = LiquidGlassSpec.Frost * screenWidth / ReferenceWidth
+    /** The pane as an effect over a layer's own content, blurred to [deviation] first. */
+    fun effect(deviation: Float): RenderEffect {
         // The platform takes a blur radius; this is the radius for that deviation.
-        val radius = ((frost - 0.5f) / 0.57735f).coerceAtLeast(0.1f)
+        val radius = ((deviation - 0.5f) / 0.57735f).coerceAtLeast(0.1f)
         return RenderEffect.createChainEffect(
             RenderEffect.createRuntimeShaderEffect(shader, "content"),
             RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP),
         )
     }
 
-    /** How far outside a pane its edge reaches for the picture. */
-    fun reach(screenWidth: Float): Float = (LiquidGlassSpec.Bend + 8f) * screenWidth / ReferenceWidth
+    /** How far outside a pane its edge, or a blur of [deviation], reaches for the picture. */
+    fun reach(screenWidth: Float, amount: Float, deviation: Float): Float =
+        maxOf((LiquidGlassSpec.Bend * amount + 8f) * screenWidth / ReferenceWidth, 2f * deviation)
 }
 
 /**

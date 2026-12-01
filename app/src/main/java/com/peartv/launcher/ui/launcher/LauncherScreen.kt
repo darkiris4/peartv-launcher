@@ -215,6 +215,7 @@ fun LauncherScreen(
         label = "heroExpansion",
     )
     val glassHost = LocalGlassArtworkHost.current
+    val liquidGlass = isLiquidGlass()
     // A retargeted spring can carry velocity slightly past either end, and
     // every consumer below treats this as an alpha or an interpolation factor.
     val expansionProgress = animatedExpansion.coerceIn(0f, 1f)
@@ -577,7 +578,13 @@ fun LauncherScreen(
                     // is what the collapsed dock/grid backdrops blur.
                     // A surface punches a hole in whatever it is drawn into, which
                     // must be the window itself rather than a captured layer.
-                    capturing = expansionProgress > HeroRestingProgress && glassHost?.surfaceActive != true,
+                    // Clear glass also records the hero on its way back in:
+                    // it has to bend the picture throughout the move, not only
+                    // once the hero has settled.
+                    capturing = (
+                        expansionProgress > HeroRestingProgress ||
+                            (liquidGlass && isTopShelfFocused && expansionProgress > 0f)
+                        ) && glassHost?.surfaceActive != true,
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     if (expansionProgress > 0f) {
