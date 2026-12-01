@@ -1,5 +1,7 @@
 package com.peartv.launcher.ui.motion
 
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import com.peartv.tvkit.motion.LocalReduceMotion
@@ -21,13 +23,8 @@ private const val KenBurnsMaxScale = 1.06f
 /** Fraction of the image's own size the slow pan drifts by, per axis — small enough to stay safely inside the zoom margin [KenBurnsMaxScale] provides. */
 private const val KenBurnsPanFraction = 0.02f
 
-/**
- * Pause between pan steps, giving about 30 steps a second on a 60Hz display.
- * The drift is a few pixels a second, so each step moves well under a pixel,
- * and every step skipped saves a full redraw of the artwork and the glass
- * blurred over it.
- */
-private const val KenBurnsStepDelayMillis = 25L
+/** Half a 60Hz frame: waking this much early makes a step land on the intended vsync. */
+private const val HalfFrameMillis = 8L
 
 /** One full zoom-in-then-out cycle — slow and long on purpose (real Ken Burns pacing, not a UI micro-interaction). */
 private const val KenBurnsCycleMillis = 14000
@@ -91,15 +88,24 @@ fun rememberKenBurnsProgress(): State<Float> {
     if (reduceMotion) return remember { mutableFloatStateOf(0f) }
 
     val progress = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        var startNanos = -1L
+    val rate = LocalPanRate.current
+    LaunchedEffect(rate) {
+        // Time spent moving, so that a pan resumes where it stopped.
+        var cycles = 0f
+        var previousNanos = -1L
         while (true) {
+            val stepsPerSecond = rate.value
+            if (stepsPerSecond <= 0) {
+                snapshotFlow { rate.value }.first { it > 0 }
+                previousNanos = -1L
+                continue
+            }
             // Sleeping before asking for a frame skips the vsyncs in between,
             // while each step still lands on one.
-            delay(KenBurnsStepDelayMillis)
+            delay((1000L / stepsPerSecond - HalfFrameMillis).coerceAtLeast(0L))
             withFrameNanos { now ->
-                if (startNanos < 0) startNanos = now
-                val cycles = (now - startNanos) / 1_000_000f / KenBurnsCycleMillis
+                if (previousNanos >= 0) cycles += (now - previousNanos) / 1_000_000f / KenBurnsCycleMillis
+                previousNanos = now
                 // Out and back: 0 to 1, then 1 to 0.
                 progress.floatValue = 1f - abs(cycles % 2f - 1f)
             }

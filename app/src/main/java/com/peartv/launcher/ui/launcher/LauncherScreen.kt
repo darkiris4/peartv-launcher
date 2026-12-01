@@ -1,5 +1,7 @@
 package com.peartv.launcher.ui.launcher
 
+import com.peartv.launcher.ui.motion.LocalPanRate
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.SideEffect
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
@@ -224,6 +226,22 @@ fun LauncherScreen(
     var interactionCount by remember { mutableStateOf(0) }
     var isIdle by remember { mutableStateOf(false) }
     var swallowedKey by remember { mutableStateOf<Key?>(null) }
+
+    // The artwork pan runs at its full rate around input and may step down, or
+    // stop, after a long quiet spell.
+    val tuning = LocalRenderTuning.current
+    val panRate = remember { mutableIntStateOf(tuning.panFps) }
+    LaunchedEffect(tuning) {
+        snapshotFlow { interactionCount }.collectLatest {
+            panRate.intValue = tuning.panFps
+            delay(tuning.idleAfterSeconds * 1000L)
+            panRate.intValue = tuning.idlePanFps
+            if (tuning.suspendAfterSeconds > 0) {
+                delay((tuning.suspendAfterSeconds - tuning.idleAfterSeconds).coerceAtLeast(0) * 1000L)
+                panRate.intValue = 0
+            }
+        }
+    }
     // Returning to the foreground counts as input, so the dock is always in
     // place after another app closes.
     LifecycleResumeEffect(Unit) {
@@ -400,7 +418,10 @@ fun LauncherScreen(
                 }
             }
 
-    CompositionLocalProvider(LocalLastDpadDirection provides lastDpadDirection) {
+    CompositionLocalProvider(
+        LocalLastDpadDirection provides lastDpadDirection,
+        LocalPanRate provides panRate,
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()

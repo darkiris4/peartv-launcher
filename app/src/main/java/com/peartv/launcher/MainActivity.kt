@@ -337,7 +337,7 @@ private fun PearTvLauncherApp(
         LocalGlassArtworkHost provides glassArtworkHost,
         LocalReduceMotion provides reduceMotion,
         LocalTvSounds provides sounds,
-        LocalTransparencyEffectsEnabled provides transparencyEffectsEnabled,
+        LocalTransparencyEffectsEnabled provides (transparencyEffectsEnabled && renderTuning.glass),
     ) {
     PearTvLauncherTheme(darkTheme = isDarkTheme) {
         AnimatedContent(
