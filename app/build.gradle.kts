@@ -48,6 +48,11 @@ android {
         versionCode = releaseVersionCode
         versionName = releaseVersionName
 
+        // -Ppeartv.persistent=true builds for installation as a privileged
+        // system app, which the system then keeps resident. The attribute has
+        // no effect on an ordinary install.
+        manifestPlaceholders["persistent"] = (findProperty("peartv.persistent") as String?) ?: "false"
+
         buildConfigField("String", "TMDB_API_KEY_DEFAULT", "\"${localProperties.getProperty("tmdb.api.key", "")}\"")
         buildConfigField("String", "TVDB_API_KEY_DEFAULT", "\"${localProperties.getProperty("tvdb.api.key", "")}\"")
     }
