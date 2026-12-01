@@ -1,5 +1,6 @@
 package com.peartv.launcher.ui.launcher
 
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -46,10 +47,9 @@ import kotlinx.coroutines.delay
  * step (see [onDismiss] below) — there's no explicit Cancel row, matching
  * the design reference.
  *
- * Real backdrop blur (matching the tray's SDK-gated approach) isn't used
- * here either, same reasoning as `FolderTile`'s own scope note — a small
- * popover that can appear anywhere in a scrolling grid, on hardware that
- * can't render the blur anyway. Plain translucent glass tint instead.
+ * With clear glass on, the popover is a pane of the same glass as the tray,
+ * drawn over the hero's captured picture ([backdropLayer]); otherwise it is
+ * a plain opaque surface.
  *
  * [tileBoundsInWindow] is the long-pressed tile's real on-screen bounds, in
  * absolute window pixels (`LauncherScreen` captures this via
@@ -85,14 +85,20 @@ fun OptionsMenu(
     onEjectFromFolder: () -> Unit,
     onDeleteApp: () -> Unit,
     onDismiss: () -> Unit,
+    backdropLayer: GraphicsLayer,
 ) {
     var showMoveTo by remember { mutableStateOf(false) }
 
     val density = LocalDensity.current
-    val positionProvider = remember(tileBoundsInWindow, density) {
+    val liquid = isLiquidGlass()
+    // Clear glass reads the picture beyond its own edge, which a window cut to
+    // the pane's size would not draw; the window gets a margin for it.
+    val bleed = if (liquid) GlassBleed else 0.dp
+    val positionProvider = remember(tileBoundsInWindow, density, bleed) {
         val marginPx = with(density) { 16.dp.roundToPx() }
-        TileAnchoredPositionProvider(tileBoundsInWindow, marginPx)
+        TileAnchoredPositionProvider(tileBoundsInWindow, marginPx, with(density) { bleed.roundToPx() })
     }
+    val shape = RoundedCornerShape(24.dp)
 
     Popup(
         popupPositionProvider = positionProvider,
@@ -105,9 +111,22 @@ fun OptionsMenu(
         Column(
             verticalArrangement = Arrangement.spacedBy(2.dp),
             modifier = Modifier
+                .padding(bleed)
                 .width(320.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(MaterialTheme.colorScheme.surface)
+                .panelClip(shape, liquid)
+                .then(
+                    if (liquid) {
+                        Modifier.backdropBlur(
+                            backdropLayer,
+                            tint = Color.Transparent,
+                            cornerRadius = 24.dp,
+                            overlay = true,
+                            restingTint = Color.Black.copy(alpha = 0.30f),
+                        )
+                    } else {
+                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    },
+                )
                 .padding(8.dp),
         ) {
             if (!showMoveTo) {
@@ -140,9 +159,13 @@ fun OptionsMenu(
     }
 }
 
+/** Room around the clear glass popover for the edge to draw the picture beyond it. */
+private val GlassBleed = 56.dp
+
 private class TileAnchoredPositionProvider(
     private val tileBounds: IntRect,
     private val marginPx: Int,
+    private val bleedPx: Int,
 ) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
@@ -150,15 +173,17 @@ private class TileAnchoredPositionProvider(
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset {
-        val fitsRight = tileBounds.right + marginPx + popupContentSize.width <= windowSize.width
+        val contentWidth = popupContentSize.width - 2 * bleedPx
+        val contentHeight = popupContentSize.height - 2 * bleedPx
+        val fitsRight = tileBounds.right + marginPx + contentWidth <= windowSize.width
         val x = if (fitsRight) {
             tileBounds.right + marginPx
         } else {
-            (tileBounds.left - marginPx - popupContentSize.width).coerceAtLeast(0)
+            (tileBounds.left - marginPx - contentWidth).coerceAtLeast(0)
         }
-        val maxY = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(0)
+        val maxY = (windowSize.height - contentHeight - marginPx).coerceAtLeast(0)
         val y = tileBounds.top.coerceIn(0, maxY)
-        return IntOffset(x, y)
+        return IntOffset(x - bleedPx, y - bleedPx)
     }
 }
 
@@ -179,12 +204,19 @@ private fun OptionRow(
     // contrast at all against light theme's own already-light surface).
     // onSurface/surface are opposite-luminance in *both* schemes by
     // definition (`Theme.kt`), so this pairing reads correctly either way.
-    val focusedBackground = MaterialTheme.colorScheme.onSurface
+    // On clear glass the focused row is solid white with dark text, in both
+    // themes: the pane is dark glass whichever theme is on.
+    val glass = isLiquidGlass()
+    val focusedBackground = if (glass) Color.White else MaterialTheme.colorScheme.onSurface
     val backgroundColor by animateColorAsState(
         targetValue = if (isFocused) focusedBackground else Color.Transparent,
         label = "optionRowBackground",
     )
-    val contentColor = if (isFocused) MaterialTheme.colorScheme.surface else textColor
+    val contentColor = when {
+        isFocused -> if (glass) GlassFocusedText else MaterialTheme.colorScheme.surface
+        glass && textColor == MaterialTheme.colorScheme.onSurface -> Color.White
+        else -> textColor
+    }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -201,6 +233,8 @@ private fun OptionRow(
                 // dark theme's near-black popover but disappears against
                 // light theme's near-white one.
                 glowColor = MaterialTheme.colorScheme.onSurface,
+                // The white row is the focus; a lifted shadow beside it adds nothing.
+                elevateOnFocus = !glass,
                 onFocusChange = { isFocused = it },
                 onClick = onClick,
             )
@@ -229,3 +263,5 @@ private fun OptionRow(
 }
 
 private const val InitialFocusGraceMillis = 350L
+
+private val GlassFocusedText = Color(0xFF111111)

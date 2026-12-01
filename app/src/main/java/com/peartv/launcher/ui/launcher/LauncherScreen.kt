@@ -820,6 +820,7 @@ fun LauncherScreen(
                     onEjectFromFolder = viewModel::optionsEjectFromFolder,
                     onDeleteApp = viewModel::optionsDeleteApp,
                     onDismiss = viewModel::closeOptionsMenu,
+                    backdropLayer = backdropLayer,
                 )
             }
 

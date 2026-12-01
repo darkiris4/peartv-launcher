@@ -1,5 +1,7 @@
 package com.peartv.launcher.ui.launcher
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import android.graphics.Paint
@@ -160,13 +162,19 @@ fun Modifier.backdropBlur(
     tint: Color,
     blurRadius: Dp = DockBlurRadius,
     cornerRadius: Dp? = null,
+    overlay: Boolean = false,
+    restingTint: Color = Color.Transparent,
 ): Modifier = composed {
     val transparencyEffectsEnabled = LocalTransparencyEffectsEnabled.current
     val scratch = rememberGraphicsLayer()
     val density = LocalDensity.current
     var originInWindow by remember { mutableStateOf(Offset.Zero) }
     val host = LocalGlassArtworkHost.current
-    val screen = LocalWindowInfo.current.containerSize
+    val windowSize = LocalWindowInfo.current.containerSize
+    val display = LocalContext.current.resources.displayMetrics
+    // A popup is a window of its own: it measures from the screen, and what
+    // lies behind it is the whole screen, not its own small window.
+    val screen = if (overlay) IntSize(display.widthPixels, display.heightPixels) else windowSize
     // Clear glass replaces the light frosted panel and eases into the heavy
     // collapsed frost as the blur grows towards it.
     val collapsed = collapsedBlurRadius()
@@ -180,14 +188,19 @@ fun Modifier.backdropBlur(
         transparencyEffectsEnabled && host.heroResting && blurRadius <= DockBlurRadius + 0.5.dp
     }
     this
-        .onGloballyPositioned { originInWindow = it.positionInWindow() }
+        .onGloballyPositioned {
+            originInWindow = if (overlay) it.positionOnScreen() else it.positionInWindow()
+        }
         .drawWithCache {
             if (pane != null && cornerRadius != null) {
                 val radius = cornerRadius.toPx()
                 val screenWidth = screen.width.toFloat()
                 val clear = cached?.clear?.asAndroidBitmap()
                 if (cached != null && clear != null) {
-                    pane.shape(size, radius, screen.toSize(), originInWindow.x, originInWindow.y)
+                    pane.shape(
+                        size, radius, screen.toSize(), originInWindow.x, originInWindow.y,
+                        restingTint = restingTint.toArgb(),
+                    )
                     val picture = BitmapShader(clear, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
                     val fades = fadeShader(cached.fades, screen.height.toFloat())
                     return@drawWithCache onDrawBehind {
@@ -232,6 +245,7 @@ fun Modifier.backdropBlur(
                 pane.shape(
                     size, radius, screen.toSize(), originInWindow.x, originInWindow.y,
                     originInWindow.x - left, originInWindow.y - top, amount, tint.toArgb(),
+                    restingTint.toArgb(),
                 )
                 scratch.renderEffect = pane.effect(deviation).asComposeRenderEffect()
                 scratch.clip = true

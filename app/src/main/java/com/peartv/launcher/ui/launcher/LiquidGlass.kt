@@ -104,6 +104,7 @@ class LiquidGlassShader {
         originY: Float = 0f,
         amount: Float = 1f,
         frostTint: Int = 0,
+        restingTint: Int = 0,
     ) {
         val unit = screen.width / ReferenceWidth
         // The screen's edges in the coordinates the picture is supplied in.
@@ -122,12 +123,16 @@ class LiquidGlassShader {
         shader.setFloatUniform("rimWidth", LiquidGlassSpec.RimWidth * unit)
         shader.setFloatUniform("glow", LiquidGlassSpec.InnerGlow * amount)
         shader.setFloatUniform("lift", LiquidGlassSpec.DarkArtworkLift * amount)
-        val fade = (android.graphics.Color.alpha(frostTint) * (1f - amount)).toInt()
+        // The tint eases from the frost's own to the one clear glass keeps, so
+        // text on a menu stays readable over bright artwork.
+        val fade = android.graphics.Color.alpha(frostTint) * (1f - amount) +
+            android.graphics.Color.alpha(restingTint) * amount
+        val colour = if (android.graphics.Color.alpha(restingTint) > 0 && amount >= 0.5f) restingTint else frostTint
         shader.setFloatUniform(
             "tint",
-            android.graphics.Color.red(frostTint) / 255f,
-            android.graphics.Color.green(frostTint) / 255f,
-            android.graphics.Color.blue(frostTint) / 255f,
+            android.graphics.Color.red(colour) / 255f,
+            android.graphics.Color.green(colour) / 255f,
+            android.graphics.Color.blue(colour) / 255f,
             fade / 255f,
         )
     }
