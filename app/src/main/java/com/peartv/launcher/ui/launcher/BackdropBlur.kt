@@ -1,5 +1,19 @@
 package com.peartv.launcher.ui.launcher
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import android.graphics.Paint
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.asAndroidBitmap
+import android.graphics.Shader
+import android.graphics.PorterDuff
+import android.graphics.Matrix
+import android.graphics.LinearGradient
+import android.graphics.ComposeShader
+import android.graphics.BitmapShader
 import com.peartv.launcher.ui.motion.kenBurnsScale
 import com.peartv.launcher.ui.motion.kenBurnsOffset
 import androidx.compose.ui.unit.toSize
@@ -145,6 +159,7 @@ fun Modifier.backdropBlur(
     source: GraphicsLayer,
     tint: Color,
     blurRadius: Dp = DockBlurRadius,
+    cornerRadius: Dp? = null,
 ): Modifier = composed {
     val transparencyEffectsEnabled = LocalTransparencyEffectsEnabled.current
     val scratch = rememberGraphicsLayer()
@@ -152,6 +167,13 @@ fun Modifier.backdropBlur(
     var originInWindow by remember { mutableStateOf(Offset.Zero) }
     val host = LocalGlassArtworkHost.current
     val screen = LocalWindowInfo.current.containerSize
+    // Clear glass replaces the light frosted panel; the heavy collapsed blur stays.
+    val liquid = cornerRadius != null &&
+        isLiquidGlass() &&
+        blurRadius <= DockBlurRadius + 0.5.dp
+    val pane = remember(liquid) { if (liquid) LiquidGlassShader() else null }
+    val panePaint = remember { Paint() }
+    val paneMatrix = remember { Matrix() }
     // The pre-blurred copy matches only the light blur over a resting hero.
     val cached = host?.artwork?.takeIf {
         transparencyEffectsEnabled && host.heroResting && blurRadius <= DockBlurRadius + 0.5.dp
@@ -159,6 +181,57 @@ fun Modifier.backdropBlur(
     this
         .onGloballyPositioned { originInWindow = it.positionInWindow() }
         .drawWithCache {
+            if (pane != null && cornerRadius != null) {
+                val radius = cornerRadius.toPx()
+                val screenWidth = screen.width.toFloat()
+                val clear = cached?.clear?.asAndroidBitmap()
+                if (cached != null && clear != null) {
+                    pane.shape(size, radius, screen.toSize(), originInWindow.x, originInWindow.y)
+                    val picture = BitmapShader(clear, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+                    val fades = fadeShader(cached.fades, screen.height.toFloat())
+                    return@drawWithCache onDrawBehind {
+                        val progress = cached.pan?.value ?: 0f
+                        val drift = if (cached.pan != null) {
+                            kenBurnsOffset(progress, screen.toSize())
+                        } else {
+                            Offset.Zero
+                        }
+                        paneMatrix.placeArtwork(
+                            clear.width, clear.height, screen.toSize(), kenBurnsScale(progress),
+                            drift.x, drift.y, originInWindow.x, originInWindow.y,
+                        )
+                        picture.setLocalMatrix(paneMatrix)
+                        // The fades stay fixed to the screen while the image moves beneath them.
+                        panePaint.shader = pane.over(
+                            if (fades == null) {
+                                picture
+                            } else {
+                                paneMatrix.setTranslate(-originInWindow.x, -originInWindow.y)
+                                fades.setLocalMatrix(paneMatrix)
+                                ComposeShader(picture, fades, PorterDuff.Mode.SRC_OVER)
+                            },
+                        )
+                        drawIntoCanvas { it.nativeCanvas.drawRect(0f, 0f, size.width, size.height, panePaint) }
+                    }
+                }
+                // Live: the capture, with a margin for the edge to bend inwards.
+                val reach = ceil(pane.reach(screenWidth)).toInt()
+                pane.shape(
+                    size, radius, screen.toSize(), originInWindow.x, originInWindow.y,
+                    reach.toFloat(), reach.toFloat(),
+                )
+                scratch.renderEffect = pane.effect(screenWidth).asComposeRenderEffect()
+                scratch.clip = true
+                val area = IntSize(ceil(size.width).toInt() + 2 * reach, ceil(size.height).toInt() + 2 * reach)
+                return@drawWithCache onDrawBehind {
+                    scratch.record(size = area) {
+                        translate(reach - originInWindow.x, reach - originInWindow.y) {
+                            drawLayer(source)
+                        }
+                    }
+                    translate(-reach.toFloat(), -reach.toFloat()) { drawLayer(scratch) }
+                }
+            }
             if (cached != null) {
                 return@drawWithCache onDrawBehind {
                     drawCachedArtwork(cached, originInWindow, screen.toSize())
@@ -227,6 +300,31 @@ private fun DrawScope.drawCachedArtwork(artwork: GlassArtwork, origin: Offset, s
         }
     }
 }
+
+/**
+ * Clips a panel to [shape], except under clear glass: its shader draws its own
+ * outline and has to read the picture from beyond it, which a clip would cut off.
+ */
+@Composable
+fun Modifier.panelClip(shape: Shape, liquid: Boolean = isLiquidGlass()): Modifier =
+    if (liquid) this else clip(shape)
+
+/** True when panels are drawn as clear glass, which brings its own rim and needs no tint. */
+@Composable
+fun isLiquidGlass(): Boolean =
+    LocalRenderTuning.current.liquidGlass && LocalTransparencyEffectsEnabled.current
+
+/** The vertical [fades] over a screen of [height] as one shader, or null when there are none. */
+private fun fadeShader(fades: List<ArtworkFade>, height: Float): Shader? = fades
+    .map { stops ->
+        LinearGradient(
+            0f, 0f, 0f, height,
+            IntArray(stops.size) { stops[it].second.toArgb() },
+            FloatArray(stops.size) { stops[it].first },
+            Shader.TileMode.CLAMP,
+        ) as Shader
+    }
+    .reduceOrNull { below, above -> ComposeShader(below, above, PorterDuff.Mode.SRC_OVER) }
 
 /**
  * Translucent material tint for glass chrome drawn over [backdropBlur].

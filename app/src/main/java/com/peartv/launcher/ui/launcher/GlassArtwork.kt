@@ -32,6 +32,7 @@ class GlassArtwork(
     val image: ImageBitmap,
     val pan: State<Float>?,
     val fades: List<ArtworkFade>,
+    val clear: ImageBitmap? = null,
 )
 
 /** Where the hero publishes its [GlassArtwork] for the panels drawn over it. */
@@ -57,11 +58,16 @@ fun PublishGlassArtwork(model: String, active: Boolean, pan: State<Float>?, fade
     val host = LocalGlassArtworkHost.current ?: return
     if (!LocalRenderTuning.current.cachedGlass) return
     val context = LocalContext.current
-    val image by produceState(BlurredArtworkCache.peek(model)?.asImageBitmap(), model) {
-        value = BlurredArtworkCache.load(context, model)?.asImageBitmap()
+    val frosted = BlurredArtworkCache.frosted
+    val image by produceState(frosted.peek(model)?.asImageBitmap(), model) {
+        value = frosted.load(context, model)?.asImageBitmap()
     }
-    DisposableEffect(host, image, active, pan, fades) {
-        val published = image?.takeIf { active }?.let { GlassArtwork(it, pan, fades) }
+    val liquid = LocalRenderTuning.current.liquidGlass
+    val clear by produceState<ImageBitmap?>(null, model, liquid) {
+        value = if (liquid) BlurredArtworkCache.clear.load(context, model)?.asImageBitmap() else null
+    }
+    DisposableEffect(host, image, clear, active, pan, fades) {
+        val published = image?.takeIf { active }?.let { GlassArtwork(it, pan, fades, clear) }
         if (published != null) host.artwork = published
         onDispose {
             if (published != null && host.artwork === published) host.artwork = null

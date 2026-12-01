@@ -82,8 +82,8 @@ fun StatusBar(
     val tint = glassTint()
     Box(
         modifier = modifier
-            .clip(shape)
-            .backdropBlur(backdropLayer, tint),
+            .panelClip(shape)
+            .backdropBlur(backdropLayer, tint, cornerRadius = 20.dp),
     ) {
         Row(
             modifier = Modifier
@@ -136,6 +136,6 @@ fun StatusBar(
                 )
             }
         }
-        LiquidGlassTopHighlight()
+        if (!isLiquidGlass()) LiquidGlassTopHighlight()
     }
 }
