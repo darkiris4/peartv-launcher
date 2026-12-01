@@ -1,5 +1,9 @@
 package com.peartv.launcher.ui.settings
 
+import com.peartv.launcher.ui.launcher.isLiquidGlass
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.border
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -128,8 +132,11 @@ private fun SettingsRowShell(
     trailing: @Composable (contentColor: Color) -> Unit = {},
 ) {
     var isFocused by remember { mutableStateOf(false) }
-    val focusedBackground = MaterialTheme.colorScheme.onSurface
-    val unfocusedBackground = MaterialTheme.settingsRowFill()
+    // Under clear glass the dark theme's rows are panes of glass: a faint white
+    // fill with a lit rim, and solid white with dark text when focused.
+    val glass = isLiquidGlass() && MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val focusedBackground = if (glass) Color.White else MaterialTheme.colorScheme.onSurface
+    val unfocusedBackground = if (glass) GlassRowFill else MaterialTheme.settingsRowFill()
     // Near-instant — the focus pill should feel like it jumps between rows,
     // tvOS-style. Any lingering fade shows as a "trail" of half-lit rows
     // behind a fast scroll (user-reported).
@@ -138,7 +145,10 @@ private fun SettingsRowShell(
         animationSpec = tween(SettingsRowFocusMillis),
         label = "settingsRowBackground",
     )
-    val activeContentColor = if (isFocused) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface
+    val activeContentColor = when {
+        isFocused -> if (glass) GlassFocusedText else MaterialTheme.colorScheme.surface
+        else -> MaterialTheme.colorScheme.onSurface
+    }
     // Deliberately more muted than SettingsCategoryRow's own 0.6-alpha value
     // preview — that's legible-but-secondary text, this needs to read as
     // genuinely unselectable (e.g. ONLINE/AUTOMATIC with no provider key
@@ -153,6 +163,13 @@ private fun SettingsRowShell(
             .fillMaxWidth()
             .clip(RoundedCornerShape(SettingsRowCornerRadius))
             .background(backgroundColor)
+            .then(
+                if (glass && !isFocused) {
+                    Modifier.border(1.dp, GlassRowRim, RoundedCornerShape(SettingsRowCornerRadius))
+                } else {
+                    Modifier
+                },
+            )
             // See [LocalSettingsInitialFocusGraceActive]'s own doc — every
             // row, not just whichever one carries [settingsInitialFocus],
             // stays unfocusable until the page's own grace window closes,
@@ -316,6 +333,12 @@ fun SettingsInfoRow(
 
 /** Focus-pill background swap duration — deliberately tiny (see [SettingsRowShell]). */
 private const val SettingsRowFocusMillis = 70
+
+private val GlassRowFill = Color.White.copy(alpha = 0.14f)
+private val GlassFocusedText = Color(0xFF111111)
+
+/** The lit edge of a glass row: bright along the top, faint below. */
+private val GlassRowRim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.06f)))
 
 val SettingsRowCornerRadius = 28.dp
 val SettingsRowHorizontalPadding = 28.dp
