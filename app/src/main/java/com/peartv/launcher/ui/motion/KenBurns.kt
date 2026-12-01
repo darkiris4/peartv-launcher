@@ -1,26 +1,31 @@
 package com.peartv.launcher.ui.motion
 
 import com.peartv.tvkit.motion.LocalReduceMotion
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.abs
+import kotlinx.coroutines.delay
 
 /** How much the image scales up at the peak of each Ken Burns cycle — subtle, per user direction. `ContentScale.Crop` already fills the container at 1x, so this scale is exactly the overscan margin the accompanying pan has to drift within without ever revealing an edge. */
 private const val KenBurnsMaxScale = 1.06f
 
 /** Fraction of the image's own size the slow pan drifts by, per axis — small enough to stay safely inside the zoom margin [KenBurnsMaxScale] provides. */
 private const val KenBurnsPanFraction = 0.02f
+
+/**
+ * Pause between pan steps, giving about 30 steps a second on a 60Hz display.
+ * The drift is a few pixels a second, so each step moves well under a pixel,
+ * and every step skipped saves a full redraw of the artwork and the glass
+ * blurred over it.
+ */
+private const val KenBurnsStepDelayMillis = 25L
 
 /** One full zoom-in-then-out cycle — slow and long on purpose (real Ken Burns pacing, not a UI micro-interaction). */
 private const val KenBurnsCycleMillis = 14000
@@ -58,7 +63,7 @@ private const val KenBurnsCycleMillis = 14000
  */
 @Composable
 fun Modifier.kenBurns(): Modifier = composed {
-    val progress by rememberKenBurnsProgress()
+    val progress = rememberKenBurnsProgress()
     this.kenBurnsTransform(progress)
 }
 
@@ -68,8 +73,8 @@ fun Modifier.kenBurns(): Modifier = composed {
  * blur, sourced from the same artwork as the sharp poster this progress
  * already animates) can apply the *exact same instantaneous value* via
  * [kenBurnsTransform] rather than running its own independent
- * [rememberInfiniteTransition]. Two separate infinite transitions, even with
- * identical parameters, don't start in phase with each other — confirmed
+ * clock. Two separate clocks, even with identical parameters, don't start in
+ * phase with each other — confirmed
  * user-reported requirement: they need to share one clock, not just one
  * config, to actually stay in sync.
  *
@@ -83,24 +88,36 @@ fun rememberKenBurnsProgress(): State<Float> {
     val reduceMotion = LocalReduceMotion.current
     if (reduceMotion) return remember { mutableFloatStateOf(0f) }
 
-    val transition = rememberInfiniteTransition(label = "kenBurns")
-    return transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(KenBurnsCycleMillis, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "kenBurnsProgress",
-    )
+    val progress = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        var startNanos = -1L
+        while (true) {
+            // Sleeping before asking for a frame skips the vsyncs in between,
+            // while each step still lands on one.
+            delay(KenBurnsStepDelayMillis)
+            withFrameNanos { now ->
+                if (startNanos < 0) startNanos = now
+                val cycles = (now - startNanos) / 1_000_000f / KenBurnsCycleMillis
+                // Out and back: 0 to 1, then 1 to 0.
+                progress.floatValue = 1f - abs(cycles % 2f - 1f)
+            }
+        }
+    }
+    return progress
 }
 
-/** Applies [progress] (0..1, from [rememberKenBurnsProgress]) as the same scale+pan transform [kenBurns] itself uses. */
-fun Modifier.kenBurnsTransform(progress: Float): Modifier = this.graphicsLayer {
-    val scale = 1f + (KenBurnsMaxScale - 1f) * progress
+/**
+ * Applies [progress] (0..1, from [rememberKenBurnsProgress]) as the same
+ * scale+pan transform [kenBurns] itself uses. The state is read only inside
+ * the layer block, so each step updates the layer's properties without
+ * recomposing or laying out the caller.
+ */
+fun Modifier.kenBurnsTransform(progress: State<Float>): Modifier = this.graphicsLayer {
+    val value = progress.value
+    val scale = 1f + (KenBurnsMaxScale - 1f) * value
     scaleX = scale
     scaleY = scale
-    translationX = size.width * KenBurnsPanFraction * progress
-    translationY = size.height * KenBurnsPanFraction * 0.5f * progress
+    translationX = size.width * KenBurnsPanFraction * value
+    translationY = size.height * KenBurnsPanFraction * 0.5f * value
     clip = true
 }

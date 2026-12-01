@@ -11,6 +11,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -29,7 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.tv.material3.MaterialTheme
 import com.peartv.launcher.ui.theme.ambientPanelTint
-import kotlin.math.roundToInt
+import kotlin.math.ceil
 
 /**
  * Appearance > Transparency Effects (default `true`, matches this app's look
@@ -60,6 +62,14 @@ val CollapsedBlurRadius: Dp = 72.dp
  * frosted panel than the dock's own motion-tuned blur.
  */
 val SettingsBlurRadius: Dp = 56.dp
+
+/**
+ * Linear factor [backdropBlur] shrinks the captured region by before blurring
+ * it. A blur removes the detail the smaller copy loses, and the pass runs over
+ * a sixteenth of the pixels, which matters when the content behind the glass
+ * is moving and the blur is redone on every frame.
+ */
+private const val BlurDownscale = 4f
 
 /**
  * Records the content it wraps into [layer] once per draw pass, then draws
@@ -139,18 +149,27 @@ fun Modifier.backdropBlur(
                 // own doc.
                 return@drawWithCache onDrawBehind { drawRect(tint) }
             }
-            val radiusPx = with(density) { blurRadius.toPx() }
+            val radiusPx = with(density) { blurRadius.toPx() } / BlurDownscale
             scratch.renderEffect = BlurEffect(radiusPx, radiusPx, TileMode.Clamp)
             scratch.clip = true
-            val target = IntSize(size.width.roundToInt(), size.height.roundToInt())
+            val target = IntSize(
+                ceil(size.width / BlurDownscale).toInt(),
+                ceil(size.height / BlurDownscale).toInt(),
+            )
             onDrawBehind {
                 if (target.width > 0 && target.height > 0) {
                     scratch.record(size = target) {
-                        translate(-originInWindow.x, -originInWindow.y) {
-                            drawLayer(source)
+                        scale(1f / BlurDownscale, pivot = Offset.Zero) {
+                            translate(-originInWindow.x, -originInWindow.y) {
+                                drawLayer(source)
+                            }
                         }
                     }
-                    drawLayer(scratch)
+                    clipRect {
+                        scale(BlurDownscale, pivot = Offset.Zero) {
+                            drawLayer(scratch)
+                        }
+                    }
                 }
                 drawRect(tint)
             }

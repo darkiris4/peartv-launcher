@@ -77,6 +77,14 @@ A tile can be drawn as two or three layers that separate under the focus tilt. C
 /sdcard/Android/data/com.peartv.launcher/files/tile-layers/<package name>/front.png
 ```
 
+## Custom sounds
+
+The bundled navigation sounds can be replaced per device with WAV files, read when the app starts:
+
+```
+/sdcard/Android/data/com.peartv.launcher/files/sounds/{focus,focus_small,focus_large,select,back,edge}.wav
+```
+
 ## Support the project
 
 If you enjoy using PearTV Launcher, consider buying me a coffee.

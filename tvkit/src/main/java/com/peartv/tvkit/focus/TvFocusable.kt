@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.peartv.tvkit.motion.LocalReduceMotion
 import com.peartv.tvkit.motion.TvSprings
+import com.peartv.tvkit.sound.FocusSound
 import com.peartv.tvkit.sound.LocalTvSounds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -49,6 +50,9 @@ private const val PressHoldMillis = 80L
 
 /** Pressed scale as a fraction of the focused scale, so every focusable compresses visibly whatever its lift. */
 private const val PressedScaleRatio = 0.925f
+
+/** Focusables that lift less than this are rows and fields, which sound smaller than tiles. */
+private const val SmallControlScale = 1.05f
 private const val MaxShadowElevationPx = 48f
 
 /**
@@ -322,7 +326,9 @@ fun Modifier.tvOSFocusable(
         .onFocusChanged {
             isFocused = it.isFocused
             if (it.isFocused) focusMemory?.last = memoryRequester
-            if (it.isFocused) sounds?.onFocusMoved()
+            if (it.isFocused) {
+                sounds?.onFocusMoved(if (focusedScale < SmallControlScale) FocusSound.Small else FocusSound.Icon)
+            }
             onFocusChange(it.isFocused)
         }
         .focusable(interactionSource = interactionSource)

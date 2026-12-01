@@ -477,7 +477,7 @@ private fun PosterBackdrop(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .kenBurnsTransform(progress.value),
+                        .kenBurnsTransform(progress),
                 )
             } else {
                 PortraitPosterBackdrop(
@@ -510,7 +510,7 @@ private fun PosterBackdrop(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .kenBurnsTransform(progress.value),
+                        .kenBurnsTransform(progress),
                 )
             }
             else -> {
@@ -564,7 +564,7 @@ private fun PortraitPosterBackdrop(posterUri: String, title: String, aspectRatio
                 .align(Alignment.Center)
                 .fillMaxHeight(PortraitInsetHeightFraction)
                 .aspectRatio(aspectRatio)
-                .kenBurnsTransform(progress.value),
+                .kenBurnsTransform(progress),
         )
     }
 }
