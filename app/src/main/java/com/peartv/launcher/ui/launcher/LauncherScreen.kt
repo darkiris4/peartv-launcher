@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.lerp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.peartv.launcher.domain.model.ChannelProgram
+import com.peartv.launcher.domain.model.AppChannel
+import com.peartv.launcher.domain.model.TmdbBackdrop
 import com.peartv.launcher.domain.model.TvApp
 import com.peartv.tvkit.focus.DpadDirection
 import com.peartv.tvkit.focus.LocalLastDpadDirection
@@ -207,6 +209,15 @@ fun LauncherScreen(
     // launch — TopShelfRow's own FocusRequester fires almost immediately, so
     // this is only ever the state for a single initial frame.
     val isTopShelfFocused = focusedItemId == null || focusedItemId in dockPackageNames
+
+    // What the hero shows follows the focused dock app and holds there while
+    // focus is in the grid, so the artwork fading out, and the blurred ghost
+    // left behind it for the grid, stay those of the app just viewed instead
+    // of turning into the banner of whichever grid app is focused next.
+    val liveHero = HeroSource(focusedApp, heroBackdrop, tier3Channels)
+    val heldHero = remember { arrayOf(liveHero) }
+    if (isTopShelfFocused) heldHero[0] = liveHero
+    val hero = heldHero[0]
 
     val reduceMotion = LocalReduceMotion.current
     val animatedExpansion by animateFloatAsState(
@@ -542,7 +553,7 @@ fun LauncherScreen(
             Box(
                 modifier = Modifier.fillMaxSize(),
             ) {
-                val primaryChannel = tier3Channels.firstOrNull()
+                val primaryChannel = hero.channels.firstOrNull()
 
                 val restingTrayOffsetY = lerp(ScreenSafeAreaVertical, expandedHeroHeight - trayHeight, expansionProgress)
                 // Far enough to carry the dock and its shadow past the bottom edge.
@@ -604,9 +615,9 @@ fun LauncherScreen(
                                     resolveArtwork = viewModel::resolveArtwork,
                                     artworkSource = artworkSource,
                                     metadataRefreshToken = metadataRefreshToken,
-                                    activeApp = focusedApp,
-                                    initialIndex = viewModel.carouselIndex(focusedApp?.packageName),
-                                    onIndexChange = { viewModel.setCarouselIndex(focusedApp?.packageName, it) },
+                                    activeApp = hero.app,
+                                    initialIndex = viewModel.carouselIndex(hero.app?.packageName),
+                                    onIndexChange = { viewModel.setCarouselIndex(hero.app?.packageName, it) },
                                     focusRequester = carouselFocusRequester,
                                     upFocusRequester = settingsFocusRequester,
                                     trayClearance = trayClearance,
@@ -617,8 +628,8 @@ fun LauncherScreen(
                             }
                         } else {
                             HeroBanner(
-                                activeApp = focusedApp,
-                                heroBackdrop = heroBackdrop,
+                                activeApp = hero.app,
+                                heroBackdrop = hero.backdrop,
                                 contentAlpha = expansionProgress,
                                 trayClearance = trayClearance,
                                 modifier = Modifier.fillMaxSize(),
@@ -832,3 +843,10 @@ private const val HeroRestingProgress = 0.98f
 
 /** Input-free time on a dock tile with channel art before the dock slides away. */
 private const val TopShelfIdleMillis = 10_000L
+
+/** The app, backdrop and channels the hero is drawn from. */
+private class HeroSource(
+    val app: TvApp?,
+    val backdrop: TmdbBackdrop?,
+    val channels: List<AppChannel>,
+)
