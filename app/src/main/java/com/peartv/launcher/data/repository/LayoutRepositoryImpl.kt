@@ -90,7 +90,7 @@ class LayoutRepositoryImpl(
         return dockNodes + gridNodes
     }
 
-    /** Drops uninstalled apps (cascading a folder dissolve per §6 when that leaves it with one app), then appends any installed package not yet represented anywhere (Decision #8) to the end of the grid. */
+    /** Drops uninstalled apps (cascading a folder dissolve per §6 when that leaves a larger folder with one app), then appends any installed package not yet represented anywhere (Decision #8) to the end of the grid. */
     private fun reconcileNodes(nodes: List<GridNode>, installedPackages: Set<String>): List<GridNode> {
         val referenced = mutableSetOf<String>()
         val survivors = nodes.mapNotNull { node ->
@@ -101,7 +101,10 @@ class LayoutRepositoryImpl(
                     referenced += remaining
                     when {
                         remaining.isEmpty() -> null
-                        remaining.size == 1 -> GridNode.App(remaining[0], node.position, node.isDock)
+                        // Only an uninstall dissolves a folder here: one
+                        // created around a single app stays a folder.
+                        remaining.size == 1 && node.appPackages.size > 1 ->
+                            GridNode.App(remaining[0], node.position, node.isDock)
                         else -> node.copy(appPackages = remaining)
                     }
                 }

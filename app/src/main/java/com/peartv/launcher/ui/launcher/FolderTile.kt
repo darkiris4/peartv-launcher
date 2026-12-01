@@ -1,13 +1,6 @@
 package com.peartv.launcher.ui.launcher
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.StartOffset
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -88,17 +81,7 @@ fun FolderTile(
         label = "folderTileFocusLabelAlpha",
     )
 
-    val jiggleTransition = rememberInfiniteTransition(label = "folderJiggle")
-    val jigglePhase by jiggleTransition.animateFloat(
-        initialValue = -1f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(JiggleLoopMillis, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-            initialStartOffset = StartOffset(jigglePhaseSeed % JiggleLoopMillis),
-        ),
-        label = "folderJigglePhase",
-    )
+    val jigglePhase by jigglePhase(isEditMode, jigglePhaseSeed)
     val jiggleScale = when {
         isActiveDrag -> JiggleActiveScale
         isDimmed -> JiggleNonActiveScale

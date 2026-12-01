@@ -139,7 +139,9 @@ fun FolderScreen(
         )
 
         Box(
-            modifier = Modifier.onGloballyPositioned {
+            modifier = Modifier
+                .padding(vertical = ScreenSafeAreaVertical)
+                .onGloballyPositioned {
                 modalRect = Rect(it.positionInWindow(), it.size.toSize())
             },
         ) {

@@ -1,14 +1,8 @@
 package com.peartv.launcher.ui.launcher
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.StartOffset
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -208,22 +202,7 @@ fun AppTile(
         if (isActiveDrag) tileFocusRequester.requestFocus()
     }
 
-    // Grid Reordering & Folders §2 — always running (cheap: one float), only
-    // ever applied to rotation when [isEditMode] is true. Declaring this
-    // unconditionally (rather than inside an `if`) keeps this composable's
-    // slot table stable across Edit Mode toggling on/off for a tile that
-    // stays composed the whole time.
-    val jiggleTransition = rememberInfiniteTransition(label = "jiggle")
-    val jigglePhase by jiggleTransition.animateFloat(
-        initialValue = -1f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(JiggleLoopMillis, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-            initialStartOffset = StartOffset(jigglePhaseSeed % JiggleLoopMillis),
-        ),
-        label = "jigglePhase",
-    )
+    val jigglePhase by jigglePhase(isEditMode, jigglePhaseSeed)
     val jiggleScale = when {
         isActiveDrag -> JiggleActiveScale
         isDimmed -> JiggleNonActiveScale

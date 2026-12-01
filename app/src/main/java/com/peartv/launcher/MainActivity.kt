@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +46,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.animation.doOnEnd
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -90,6 +90,9 @@ import kotlinx.coroutines.runBlocking
 class MainActivity : ComponentActivity() {
 
     private var launcherViewModel: LauncherViewModel? = null
+
+    /** Set while another activity has covered this one since it was last resumed. */
+    private var coveredSinceResume = false
     private lateinit var sounds: TvSounds
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -104,15 +107,26 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    override fun onStop() {
+        super.onStop()
+        coveredSinceResume = true
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        coveredSinceResume = false
+    }
+
     /**
      * Home pressed while the launcher is already on screen rests the home
-     * surface. Arriving from another app delivers the same intent to a stopped
-     * activity, which keeps its focus where it was.
+     * surface. Arriving from another app delivers the same intent, possibly
+     * after the activity has restarted but always before it resumes; focus then
+     * stays where it was.
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val isHome = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)
-        if (isHome && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+        if (isHome && !coveredSinceResume) {
             launcherViewModel?.requestHome()
         }
     }
@@ -236,8 +250,8 @@ private const val SplashExitAnimationMillis = 220L
 
 private enum class Screen { Launcher, Settings }
 
-/** How often the launcher content is snapshotted for the Settings backdrop while the launcher is on screen — Settings' backdrop is static, so a low cadence is plenty. */
-private const val SettingsBackdropCaptureIntervalMillis = 400L
+/** How often cold start checks whether the launcher has drawn its first frame. */
+private const val FirstFramePollMillis = 100L
 
 /**
  * User-directed: a plain crossfade (no slide/scale/zoom) — cheap on Shield
@@ -272,6 +286,7 @@ private fun PearTvLauncherApp(
         ThemeMode.Automatic -> isSystemInDarkTheme()
     }
     var screen by remember { mutableStateOf(Screen.Launcher) }
+    val scope = rememberCoroutineScope()
     // The single shared capture layer the launcher's hero/carousel records
     // itself into (`BackdropCapture`, `BackdropBlur.kt`) so the dock, the
     // status pill, and — via a periodic snapshot below — the Settings
@@ -283,9 +298,9 @@ private fun PearTvLauncherApp(
     // frosted backdrop, kept above the `when (screen)` swap so it survives
     // it — the `Screen.Launcher` branch is fully disposed the instant
     // `screen` flips to `Settings`, so there's no live content to blur once
-    // Settings is showing. Refreshed on a slow cadence while the launcher is
-    // on screen (see the `Screen.Launcher` branch); `null` on a true cold
-    // start straight into Settings, which falls back to a flat fill.
+    // Settings is showing. Taken when
+    // Settings is opened; `null` if no capture has succeeded, which falls
+    // back to a flat fill.
     var cachedSettingsBackdrop by remember { mutableStateOf<ImageBitmap?>(null) }
     // The system signal (LocalReduceMotion's own doc) is read once at
     // startup — Android TV isn't a device class where it gets toggled
@@ -361,20 +376,16 @@ private fun PearTvLauncherApp(
         ) {
         when (targetScreen) {
             Screen.Launcher -> {
-                // Periodically snapshot the launcher content for Settings'
-                // frosted backdrop — Settings has no live hero to blur once
-                // it's showing, so it needs a still copy captured while the
-                // launcher is still on screen. Slow cadence: the backdrop is
-                // static and only seen after a screen switch. The first
-                // successful capture also releases the cold-start splash
-                // (its own `SplashMaxHoldMillis` covers the case where the
-                // layer never records anything).
+                // The first successful capture of the hero layer shows that
+                // the launcher has drawn, which releases the cold-start
+                // splash (`SplashMaxHoldMillis` covers a layer that never
+                // records anything).
                 LaunchedEffect(Unit) {
                     while (true) {
-                        delay(SettingsBackdropCaptureIntervalMillis)
-                        runCatching { backdropLayer.toImageBitmap() }.getOrNull()?.let {
-                            cachedSettingsBackdrop = it
+                        delay(FirstFramePollMillis)
+                        if (runCatching { backdropLayer.toImageBitmap() }.isSuccess) {
                             onFirstArtworkReady()
+                            break
                         }
                     }
                 }
@@ -400,8 +411,9 @@ private fun PearTvLauncherApp(
                 val isTopShelfFocused = focusedItemId == null || focusedItemId in dockPackageNames
                 var isTopShelfIdle by remember { mutableStateOf(false) }
                 var isGearFocused by remember { mutableStateOf(false) }
+                val openFolder by launcherViewModel.openFolder.collectAsStateWithLifecycle()
                 val statusBarAlpha by animateFloatAsState(
-                    targetValue = if (isTopShelfFocused && !isTopShelfIdle) 1f else 0f,
+                    targetValue = if (isTopShelfFocused && !isTopShelfIdle && openFolder == null) 1f else 0f,
                     animationSpec = if (reduceMotion) snap() else TvSprings.TopShelfExpansion,
                     label = "statusBarCollapse",
                 )
@@ -417,7 +429,16 @@ private fun PearTvLauncherApp(
                         // The dedicated Settings tile opens PearTV's own
                         // settings; the status-pill gear goes to Android's
                         // system settings (user-directed swap).
-                        onOpenAppSettings = { screen = Screen.Settings },
+                        // Settings draws a still of the launcher behind
+                        // itself, taken while the launcher is still composed.
+                        // A cold layer leaves the previous still in place.
+                        onOpenAppSettings = {
+                            scope.launch {
+                                runCatching { backdropLayer.toImageBitmap() }
+                                    .onSuccess { cachedSettingsBackdrop = it }
+                                screen = Screen.Settings
+                            }
+                        },
                         onIdleChange = { isTopShelfIdle = it },
                         idleAllowed = !isGearFocused,
                     )
