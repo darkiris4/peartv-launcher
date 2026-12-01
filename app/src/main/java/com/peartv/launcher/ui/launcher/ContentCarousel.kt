@@ -494,7 +494,6 @@ private fun PosterBackdrop(
                     resolvedArtwork.url,
                     program.title,
                     resolvedArtwork.width.toFloat() / resolvedArtwork.height.coerceAtLeast(1),
-                    settled,
                 )
             }
         }
@@ -526,7 +525,7 @@ private fun PosterBackdrop(
                 )
             }
             else -> {
-                PortraitPosterBackdrop(posterUri, program.title, program.posterAspectRatio, settled)
+                PortraitPosterBackdrop(posterUri, program.title, program.posterAspectRatio)
             }
         }
     }
@@ -552,14 +551,10 @@ private fun PosterBackdrop(
  * gives portrait art in a landscape hero.
  */
 @Composable
-private fun PortraitPosterBackdrop(posterUri: String, title: String, aspectRatio: Float, settled: Boolean) {
+private fun PortraitPosterBackdrop(posterUri: String, title: String, aspectRatio: Float) {
     val progress = rememberKenBurnsProgress()
-    // Only the inset pans, clear of the chrome: behind the glass is the still,
-    // washed-out fill.
-    val wash = MaterialTheme.colorScheme.background.copy(alpha = 0.6f)
-    val shelfFades = topShelfFades()
-    val fades = remember(wash, shelfFades) { listOf<ArtworkFade>(arrayOf(0f to wash, 1f to wash)) + shelfFades }
-    PublishGlassArtwork(posterUri, settled, pan = null, fades = fades)
+    // No cached glass here: the sharp inset reaches behind the dock, so only a
+    // live blur of the screen shows what is there.
     Box(modifier = Modifier.fillMaxSize()) {
         AsyncImage(
             model = posterUri,

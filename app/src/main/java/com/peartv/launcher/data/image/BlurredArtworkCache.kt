@@ -97,8 +97,13 @@ object BlurredArtworkCache {
                 blue += pixel and 0xFF
             }
             for (index in 0 until length) {
-                to[start + index * step] =
-                    (0xFF shl 24) or ((red / window) shl 16) or ((green / window) shl 8) or (blue / window)
+                // Rounded, not truncated: truncation loses brightness on
+                // every one of the six passes.
+                val half = window / 2
+                to[start + index * step] = (0xFF shl 24) or
+                    (((red + half) / window) shl 16) or
+                    (((green + half) / window) shl 8) or
+                    ((blue + half) / window)
                 val entering = from[start + (index + BoxRadius + 1).coerceAtMost(length - 1) * step]
                 val leaving = from[start + (index - BoxRadius).coerceAtLeast(0) * step]
                 red += (entering shr 16 and 0xFF) - (leaving shr 16 and 0xFF)
