@@ -11,6 +11,7 @@ A custom Android TV home launcher built for tvOS-grade D-pad responsiveness — 
 - **Fluid, tvOS-style navigation** — spring-physics focus animations, spatial parallax tilt, and D-pad-first input across the dock, app grid, and folders.
 - **Live hero content** — a three-tier hero backdrop: real per-app Home Screen Channels data, TMDB-curated artwork, and a static fallback, so the top of the screen is never just an empty banner.
 - **Full-screen content carousel** — an auto-advancing, trailer-capable carousel (tvOS Top Shelf-style) built on real `TvContract` channel data, with D-pad Left/Right/Center support.
+- **Sound** — optional navigation sounds for focus, selection, Back and layout edges.
 - **App management** — organize apps into folders, edit-mode reordering, and package-change-aware refresh.
 - **Deep-link launching** — direct intents into supported streaming providers instead of generic app launch.
 - **Settings** — theme toggle, TMDB API key, and a first-launch prompt for enabling Channels content.
@@ -51,7 +52,7 @@ See [`docs/RELEASING.md`](./docs/RELEASING.md) for how releases are built and si
 
 ## Building
 
-Requires JDK 17+ and the Android SDK. The Gradle wrapper is checked in and pinned to Gradle 8.9 / AGP 8.7.3.
+Requires JDK 17+ and the Android SDK. The Gradle wrapper is checked in and pinned to Gradle 8.13 / AGP 8.13.2.
 
 ```bash
 ./gradlew assembleDebug

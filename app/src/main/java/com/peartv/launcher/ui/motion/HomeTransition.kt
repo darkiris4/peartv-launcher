@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -28,8 +29,8 @@ private const val DepartureFadeMillis = 150
 private const val ReturnScale = 1.3f
 private const val ReturnFadeMillis = 250
 
-/** How long a departed surface waits to be covered before it is brought back: a launch that failed, or one that only raised a dialog. */
-private const val UncoveredRecoveryMillis = 1000L
+/** How long a departed surface waits for the activity to be paused before concluding that the launch failed. */
+private const val FailedLaunchRecoveryMillis = 1000L
 
 /**
  * The home surface's half of the app open and close transitions. On each
@@ -45,6 +46,12 @@ fun homeTransitionModifier(launches: Flow<Unit>): Modifier {
     val alpha = remember { Animatable(1f) }
     val covered = remember { booleanArrayOf(false) }
     val scope = rememberCoroutineScope()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+
+    suspend fun settle() = coroutineScope {
+        launch { scale.animateTo(1f, TvSprings.HomeReturn) }
+        launch { alpha.animateTo(1f, tween(ReturnFadeMillis)) }
+    }
 
     LaunchedEffect(launches, reduceMotion) {
         if (reduceMotion) return@LaunchedEffect
@@ -53,13 +60,10 @@ fun homeTransitionModifier(launches: Flow<Unit>): Modifier {
                 launch { scale.animateTo(DepartureScale, tween(DepartureScaleMillis)) }
                 launch { alpha.animateTo(0f, tween(DepartureFadeMillis)) }
             }
-            delay(UncoveredRecoveryMillis)
-            if (!covered[0]) {
-                coroutineScope {
-                    launch { scale.animateTo(1f, TvSprings.HomeReturn) }
-                    launch { alpha.animateTo(1f, tween(ReturnFadeMillis)) }
-                }
-            }
+            delay(FailedLaunchRecoveryMillis)
+            // A launch that went through pauses the activity at once, however
+            // long the app then takes to draw.
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) settle()
         }
     }
 
@@ -77,8 +81,13 @@ fun homeTransitionModifier(launches: Flow<Unit>): Modifier {
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         if (!covered[0]) return@LifecycleEventEffect
         covered[0] = false
-        scope.launch { scale.animateTo(1f, TvSprings.HomeReturn) }
-        scope.launch { alpha.animateTo(1f, tween(ReturnFadeMillis)) }
+        scope.launch { settle() }
+    }
+
+    // Paused and resumed without ever being covered, as when a launch only
+    // raises a chooser that is then dismissed.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (!covered[0] && alpha.value < 1f) scope.launch { settle() }
     }
 
     return Modifier.graphicsLayer {

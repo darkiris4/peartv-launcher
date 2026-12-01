@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
@@ -48,6 +49,7 @@ import com.peartv.tvkit.motion.TvSprings
 import com.peartv.launcher.ui.theme.ambientBackground
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * PRODUCT_SPEC.md §3.1 — hero (backdrop + metadata) with the top-shelf tray
@@ -227,11 +229,14 @@ fun LauncherScreen(
     }
     val canIdle = idleAllowed && isTopShelfFocused && tier3Channels.isNotEmpty() && optionsMenu == null &&
         openFolder == null && !editMode.isActive && pendingMerge == null && !showChannelsPrompt
-    LaunchedEffect(canIdle, interactionCount, focusedItemId) {
-        isIdle = false
-        if (canIdle) {
-            delay(TopShelfIdleMillis)
-            isIdle = true
+    LaunchedEffect(canIdle, focusedItemId) {
+        // Collected as a flow so that counting key presses recomposes nothing.
+        snapshotFlow { interactionCount }.collectLatest {
+            isIdle = false
+            if (canIdle) {
+                delay(TopShelfIdleMillis)
+                isIdle = true
+            }
         }
     }
     LaunchedEffect(isIdle) { onIdleChange(isIdle) }
