@@ -175,7 +175,8 @@ class ChannelsRepositoryImpl(
                     posterAspectRatio = AspectRatioByColumnValue[cursor.getInt(aspectRatioIndex)]
                         ?: DefaultPosterAspectRatio,
                     shortDescription = cursor.getString(descriptionIndex),
-                    contentRating = cursor.getString(ratingIndex)?.let(::parseContentRating),
+                    contentRating = cursor.getString(ratingIndex)?.let(::parseContentRating)
+                        ?.takeUnless { it.isBlank() || it.equals("null", ignoreCase = true) },
                     durationMinutes = if (cursor.isNull(durationIndex)) {
                         null
                     } else {
@@ -184,8 +185,8 @@ class ChannelsRepositoryImpl(
                     genres = cursor.getString(genreIndex)?.let { raw ->
                         runCatching { TvContract.Programs.Genres.decode(raw).toList() }.getOrNull()
                     }.orEmpty(),
-                    seasonNumber = cursor.getString(seasonIndex),
-                    episodeNumber = cursor.getString(episodeIndex),
+                    seasonNumber = cursor.getString(seasonIndex).asDisplayNumber(),
+                    episodeNumber = cursor.getString(episodeIndex).asDisplayNumber(),
                     episodeTitle = cursor.getString(episodeTitleIndex),
                     intentUri = cursor.getString(intentUriIndex),
                     previewVideoUri = previewVideoUri,
@@ -207,3 +208,7 @@ class ChannelsRepositoryImpl(
         return (mainRating ?: raw).replace('_', '-').ifBlank { null }
     }
 }
+
+/** Null for the placeholders some publishers send for programmes without a season or episode, such as "0" or "-1". Non-numeric labels pass through. */
+private fun String?.asDisplayNumber(): String? =
+    this?.trim()?.takeUnless { it.isEmpty() || (it.toIntOrNull()?.let { number -> number <= 0 } ?: false) }
