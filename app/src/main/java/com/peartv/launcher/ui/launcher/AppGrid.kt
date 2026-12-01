@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -129,6 +131,7 @@ fun AppGrid(
     rowSpacing: Dp = TileSpacing,
     restoreFocusId: String? = null,
     onRestoreFocusHandled: () -> Unit = {},
+    state: LazyGridState = rememberLazyGridState(),
 ) {
     val restoreFocusRequester = remember { FocusRequester() }
     LaunchedEffect(restoreFocusId) {
@@ -139,6 +142,7 @@ fun AppGrid(
     }
     LazyVerticalGrid(
         columns = GridCells.FixedSize(tileWidth),
+        state = state,
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(TileSpacing, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(rowSpacing),

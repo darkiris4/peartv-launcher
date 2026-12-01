@@ -12,8 +12,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,13 +37,13 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.animation.doOnEnd
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -52,13 +52,14 @@ import com.peartv.launcher.domain.usecase.GetInstalledAppsUseCase
 import com.peartv.launcher.domain.usecase.LaunchAppUseCase
 import com.peartv.launcher.domain.usecase.LaunchContentUseCase
 import com.peartv.launcher.domain.usecase.RequestUninstallUseCase
-import com.peartv.launcher.ui.launcher.HeroExpansionMillis
 import com.peartv.launcher.ui.launcher.LauncherScreen
 import com.peartv.launcher.ui.launcher.LauncherViewModel
 import com.peartv.launcher.ui.launcher.LauncherViewModelFactory
 import com.peartv.launcher.ui.launcher.LocalTransparencyEffectsEnabled
 import com.peartv.launcher.ui.launcher.StatusBar
 import com.peartv.launcher.ui.motion.LocalReduceMotion
+import com.peartv.launcher.ui.motion.TvSprings
+import com.peartv.launcher.ui.motion.homeTransitionModifier
 import com.peartv.launcher.ui.motion.isReduceMotionEnabled
 import com.peartv.launcher.ui.motion.predictiveBackTransform
 import com.peartv.launcher.ui.settings.SettingsRoute
@@ -83,6 +84,21 @@ import kotlinx.coroutines.runBlocking
  * `Navigation-Compose` either.
  */
 class MainActivity : ComponentActivity() {
+
+    private var launcherViewModel: LauncherViewModel? = null
+
+    /**
+     * Home pressed while the launcher is already on screen rests the home
+     * surface. Arriving from another app delivers the same intent to a stopped
+     * activity, which keeps its focus where it was.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val isHome = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)
+        if (isHome && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            launcherViewModel?.requestHome()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // First statement, before anything else — installSplashScreen()
@@ -183,6 +199,7 @@ class MainActivity : ComponentActivity() {
             val settingsViewModel: SettingsViewModel = viewModel(
                 factory = SettingsViewModelFactory(app.settingsRepository, initialThemeMode),
             )
+            this.launcherViewModel = launcherViewModel
             PearTvLauncherApp(
                 launcherViewModel = launcherViewModel,
                 settingsViewModel = settingsViewModel,
@@ -213,24 +230,6 @@ private const val SettingsBackdropCaptureIntervalMillis = 400L
  * seen running on-device — not assumed in advance.
  */
 private const val ScreenTransitionMillis = 280
-
-/**
- * "Mask the handoff" — a brief, subtle dip on the launcher's own content
- * the instant an app launch begins (`LauncherViewModel.launchTrigger`),
- * underneath the system's own cross-process `ActivityOptions` scale-up
- * transition (`AppLauncherImpl`'s own doc). User-directed: kept short and
- * doesn't try to time-match the system animation's own (unexposed) curve —
- * short and subtle enough that any mismatch isn't noticeable either way.
- * [LaunchMaskRecoverMillis] plays right after regardless of whether the
- * launch actually succeeded — harmless (and invisible) if it did, since the
- * launched app already covers this Activity by then; a visible recovery if
- * it silently failed (e.g. no launch intent resolved) rather than leaving
- * the UI stuck dipped.
- */
-private const val LaunchMaskDipMillis = 120
-private const val LaunchMaskRecoverMillis = 150
-private const val LaunchMaskDipAlpha = 0.92f
-private const val LaunchMaskDipScale = 0.97f
 
 @Composable
 private fun PearTvLauncherApp(
@@ -282,6 +281,11 @@ private fun PearTvLauncherApp(
     val reduceMotionOverride by settingsViewModel.reduceMotionEnabled.collectAsStateWithLifecycle()
     val reduceMotion = systemReduceMotion || reduceMotionOverride
     val transparencyEffectsEnabled by settingsViewModel.transparencyEffectsEnabled.collectAsStateWithLifecycle()
+
+    // A home request also leaves Settings.
+    LaunchedEffect(launcherViewModel) {
+        launcherViewModel.homeRequests.collect { screen = Screen.Launcher }
+    }
 
     CompositionLocalProvider(
         LocalReduceMotion provides reduceMotion,
@@ -370,32 +374,17 @@ private fun PearTvLauncherApp(
                 val dockItems by launcherViewModel.dockItems.collectAsStateWithLifecycle()
                 val dockPackageNames = remember(dockItems) { dockItems.map { it.id }.toSet() }
                 val isTopShelfFocused = focusedItemId == null || focusedItemId in dockPackageNames
+                var isTopShelfIdle by remember { mutableStateOf(false) }
+                var isGearFocused by remember { mutableStateOf(false) }
                 val statusBarAlpha by animateFloatAsState(
-                    targetValue = if (isTopShelfFocused) 1f else 0f,
-                    animationSpec = tween(HeroExpansionMillis),
+                    targetValue = if (isTopShelfFocused && !isTopShelfIdle) 1f else 0f,
+                    animationSpec = if (reduceMotion) snap() else TvSprings.TopShelfExpansion,
                     label = "statusBarCollapse",
                 )
-                // "Mask the handoff" (this file's own doc on the constants
-                // above) — a one-shot dip-then-recover driven by
-                // `launchTrigger`, skipped entirely under reduce-motion
-                // rather than snapped, since it's purely cosmetic polish
-                // with nothing functional riding on it.
-                val launchTrigger by launcherViewModel.launchTrigger.collectAsStateWithLifecycle()
-                val launchMaskProgress = remember { Animatable(0f) }
-                LaunchedEffect(launchTrigger) {
-                    if (launchTrigger == 0L || reduceMotion) return@LaunchedEffect
-                    launchMaskProgress.animateTo(1f, tween(LaunchMaskDipMillis))
-                    launchMaskProgress.animateTo(0f, tween(LaunchMaskRecoverMillis))
-                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer {
-                            val dip = launchMaskProgress.value
-                            alpha = 1f - (1f - LaunchMaskDipAlpha) * dip
-                            scaleX = 1f - (1f - LaunchMaskDipScale) * dip
-                            scaleY = scaleX
-                        },
+                        .then(homeTransitionModifier(launcherViewModel.launches)),
                 ) {
                     LauncherRoute(
                         viewModel = launcherViewModel,
@@ -405,6 +394,8 @@ private fun PearTvLauncherApp(
                         // settings; the status-pill gear goes to Android's
                         // system settings (user-directed swap).
                         onOpenAppSettings = { screen = Screen.Settings },
+                        onIdleChange = { isTopShelfIdle = it },
+                        idleAllowed = !isGearFocused,
                     )
                     StatusBar(
                         onSettingsClick = {
@@ -416,10 +407,11 @@ private fun PearTvLauncherApp(
                         },
                         backdropLayer = backdropLayer,
                         settingsFocusRequester = settingsFocusRequester,
+                        onFocusChange = { isGearFocused = it },
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(24.dp)
-                            .alpha(statusBarAlpha),
+                            .alpha(statusBarAlpha.coerceIn(0f, 1f)),
                     )
                 }
             }
@@ -523,11 +515,15 @@ private fun LauncherRoute(
     backdropLayer: GraphicsLayer,
     settingsFocusRequester: FocusRequester,
     onOpenAppSettings: () -> Unit,
+    onIdleChange: (Boolean) -> Unit,
+    idleAllowed: Boolean,
 ) {
     LauncherScreen(
         viewModel = viewModel,
         backdropLayer = backdropLayer,
         settingsFocusRequester = settingsFocusRequester,
         onOpenAppSettings = onOpenAppSettings,
+        onIdleChange = onIdleChange,
+        idleAllowed = idleAllowed,
     )
 }

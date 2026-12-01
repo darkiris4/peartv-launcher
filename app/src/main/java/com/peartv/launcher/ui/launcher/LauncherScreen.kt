@@ -2,7 +2,7 @@ package com.peartv.launcher.ui.launcher
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -11,12 +11,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
@@ -33,14 +36,18 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.peartv.launcher.domain.model.ChannelProgram
 import com.peartv.launcher.domain.model.TvApp
 import com.peartv.launcher.ui.focus.DpadDirection
 import com.peartv.launcher.ui.focus.LocalLastDpadDirection
 import com.peartv.launcher.ui.focus.directionFromKey
+import com.peartv.launcher.ui.motion.LocalReduceMotion
+import com.peartv.launcher.ui.motion.TvSprings
 import com.peartv.launcher.ui.theme.ambientBackground
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /**
  * PRODUCT_SPEC.md §3.1 — hero (backdrop + metadata) with the top-shelf tray
@@ -97,6 +104,8 @@ fun LauncherScreen(
     settingsFocusRequester: FocusRequester,
     onOpenAppSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    onIdleChange: (Boolean) -> Unit = {},
+    idleAllowed: Boolean = true,
 ) {
     val dockItems by viewModel.dockItems.collectAsStateWithLifecycle()
     // The system-settings tile opens PearTV's own settings screen instead of
@@ -194,10 +203,42 @@ fun LauncherScreen(
     // this is only ever the state for a single initial frame.
     val isTopShelfFocused = focusedItemId == null || focusedItemId in dockPackageNames
 
-    val expansionProgress by animateFloatAsState(
+    val reduceMotion = LocalReduceMotion.current
+    val animatedExpansion by animateFloatAsState(
         targetValue = if (isTopShelfFocused) 1f else 0f,
-        animationSpec = tween(HeroExpansionMillis),
+        animationSpec = if (reduceMotion) snap() else TvSprings.TopShelfExpansion,
         label = "heroExpansion",
+    )
+    // A retargeted spring can carry velocity slightly past either end, and
+    // every consumer below treats this as an alpha or an interpolation factor.
+    val expansionProgress = animatedExpansion.coerceIn(0f, 1f)
+
+    // Top Shelf idle: with channel art on screen and no input for a while, the
+    // dock and the grid peek slide off the bottom edge and leave the artwork
+    // full screen. The next key press only brings them back.
+    var interactionCount by remember { mutableStateOf(0) }
+    var isIdle by remember { mutableStateOf(false) }
+    var swallowedKey by remember { mutableStateOf<Key?>(null) }
+    // Returning to the foreground counts as input, so the dock is always in
+    // place after another app closes.
+    LifecycleResumeEffect(Unit) {
+        interactionCount++
+        onPauseOrDispose {}
+    }
+    val canIdle = idleAllowed && isTopShelfFocused && tier3Channels.isNotEmpty() && optionsMenu == null &&
+        openFolder == null && !editMode.isActive && pendingMerge == null && !showChannelsPrompt
+    LaunchedEffect(canIdle, interactionCount, focusedItemId) {
+        isIdle = false
+        if (canIdle) {
+            delay(TopShelfIdleMillis)
+            isIdle = true
+        }
+    }
+    LaunchedEffect(isIdle) { onIdleChange(isIdle) }
+    val idleProgress by animateFloatAsState(
+        targetValue = if (isIdle) 1f else 0f,
+        animationSpec = if (reduceMotion) snap() else TvSprings.TopShelfExpansion,
+        label = "topShelfIdle",
     )
 
     // Folder-close is NOT handled here anymore — `FolderScreen` owns its own
@@ -207,6 +248,10 @@ fun LauncherScreen(
     // of the condition makes the split explicit. An Options popover / merge
     // prompt opened *on top of* an open folder still routes here — those
     // disable `FolderScreen`'s handler via its own `backEnabled`.
+    // Declared first so that every more specific handler takes precedence:
+    // Back at the root of the home screen rests it instead of leaving it.
+    BackHandler { viewModel.requestHome() }
+
     BackHandler(enabled = optionsMenu != null || editMode.isActive || showChannelsPrompt) {
         when {
             optionsMenu != null -> viewModel.closeOptionsMenu()
@@ -329,12 +374,44 @@ fun LauncherScreen(
             // expansion, matching the real tvOS reference.
             val expandedHeroHeight = maxHeight - HeroGridPeekHeight
 
+            val gridState = rememberLazyGridState()
+            var folderRender by remember { mutableStateOf<LauncherGridItem.FolderItem?>(null) }
+            val currentDockFocusRequesters by rememberUpdatedState(dockFocusRequesters)
+            LaunchedEffect(viewModel) {
+                viewModel.homeRequests.collect {
+                    // A folder is dropped without its collapse animation, which
+                    // would otherwise reclaim focus for the folder's own tile.
+                    folderRender = null
+                    openingFolderBounds = null
+                    closedFolderFocusId = null
+                    interactionCount++
+                    gridState.scrollToItem(0)
+                    // One frame for a closing popup to release window focus.
+                    withFrameNanos {}
+                    runCatching { currentDockFocusRequesters.firstOrNull()?.requestFocus() }
+                }
+            }
+
     CompositionLocalProvider(LocalLastDpadDirection provides lastDpadDirection) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .ambientBackground()
                 .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyUp && event.key == swallowedKey) {
+                        swallowedKey = null
+                        return@onPreviewKeyEvent true
+                    }
+                    if (event.type == KeyEventType.KeyDown) {
+                        interactionCount++
+                        val wakes = directionFromKey(event.key) != null ||
+                            event.key == Key.DirectionCenter || event.key == Key.Enter
+                        if (isIdle && wakes) {
+                            isIdle = false
+                            swallowedKey = event.key
+                            return@onPreviewKeyEvent true
+                        }
+                    }
                     if (event.type == KeyEventType.KeyDown) {
                         directionFromKey(event.key)?.let { lastDpadDirection = it }
                     }
@@ -437,13 +514,15 @@ fun LauncherScreen(
             ) {
                 val primaryChannel = tier3Channels.firstOrNull()
 
-                val trayOffsetY = lerp(ScreenSafeAreaVertical, expandedHeroHeight - trayHeight, expansionProgress)
+                val restingTrayOffsetY = lerp(ScreenSafeAreaVertical, expandedHeroHeight - trayHeight, expansionProgress)
+                // Far enough to carry the dock and its shadow past the bottom edge.
+                val trayOffsetY = lerp(restingTrayOffsetY, screenHeight + TrayShadowElevation, idleProgress.coerceIn(0f, 1f))
                 // How far above hero's own (now-static) bottom edge the
                 // tray currently sits — passed down so the hero/carousel's
                 // own title text can clear it correctly at every point in
                 // the animation, not just at the two endpoints. See
                 // `HeroBanner`'s `trayClearance` param doc.
-                val trayClearance = screenHeight - trayOffsetY
+                val trayClearance = (screenHeight - trayOffsetY).coerceAtLeast(ScreenSafeAreaVertical)
 
                 // Layer 1 (bottom): hero backdrop, always full-screen — see
                 // this Box's own doc above for why this no longer animates
@@ -548,7 +627,10 @@ fun LauncherScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(actualGridHeight)
-                            .offset(y = lerp(screenHeight - HeroGridPeekHeight, gridCollapsedTop, 1f - expansionProgress)),
+                            .offset(
+                                y = lerp(screenHeight - HeroGridPeekHeight, gridCollapsedTop, 1f - expansionProgress) +
+                                    HeroGridPeekHeight * idleProgress.coerceIn(0f, 1f),
+                            ),
                     ) {
                         AppGrid(
                             items = gridItems,
@@ -568,6 +650,7 @@ fun LauncherScreen(
                             rowZeroFocusRequesters = gridRowZeroFocusRequesters,
                             tileWidth = collapsedTileWidth,
                             rowSpacing = effectiveRowSpacing,
+                            state = gridState,
                             restoreFocusId = closedFolderFocusId,
                             onRestoreFocusHandled = { closedFolderFocusId = null },
                             modifier = Modifier.fillMaxSize(),
@@ -623,7 +706,6 @@ fun LauncherScreen(
             // null the instant Back is pressed, but the modal still has to
             // animate back into its tile — `folderRender` holds the folder
             // until `FolderScreen` reports its exit animation finished.
-            var folderRender by remember { mutableStateOf<LauncherGridItem.FolderItem?>(null) }
             LaunchedEffect(openFolder) {
                 if (openFolder != null) folderRender = openFolder
             }
@@ -706,5 +788,5 @@ private fun columnCount(maxWidth: androidx.compose.ui.unit.Dp, tileWidth: androi
     return ((available + TileSpacing) / (tileWidth + TileSpacing)).toInt().coerceAtLeast(1)
 }
 
-/** Hero collapse/expand transition duration — not `private`: `MainActivity` reuses this so the status pill's own fade (see its own doc) settles in lockstep with the hero it's tracking, not some independently-guessed duration. */
-const val HeroExpansionMillis = 350
+/** Input-free time on a dock tile with channel art before the dock slides away. */
+private const val TopShelfIdleMillis = 10_000L

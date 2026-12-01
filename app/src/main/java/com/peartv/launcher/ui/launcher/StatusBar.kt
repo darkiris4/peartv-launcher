@@ -62,6 +62,7 @@ fun StatusBar(
     backdropLayer: GraphicsLayer,
     settingsFocusRequester: FocusRequester,
     modifier: Modifier = Modifier,
+    onFocusChange: (Boolean) -> Unit = {},
 ) {
     var currentTime by remember { mutableStateOf(LocalTime.now().format(TimeFormatter)) }
     LaunchedEffect(Unit) {
@@ -105,7 +106,10 @@ fun StatusBar(
                 colors = OutlinedIconButtonDefaults.colors(focusedContainerColor = Color.Transparent),
                 modifier = Modifier
                     .focusRequester(settingsFocusRequester)
-                    .onFocusChanged { isGearFocused = it.isFocused },
+                    .onFocusChanged {
+                        isGearFocused = it.isFocused
+                        onFocusChange(it.isFocused)
+                    },
             ) {
                 Icon(
                     imageVector = Icons.Filled.Settings,

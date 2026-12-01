@@ -28,9 +28,12 @@ import com.peartv.launcher.domain.usecase.RequestUninstallUseCase
 import com.peartv.launcher.ui.focus.DpadDirection
 import java.util.UUID
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -329,16 +332,33 @@ class LauncherViewModel(
     private val _pendingMerge = MutableStateFlow<PendingMerge?>(null)
     val pendingMerge: StateFlow<PendingMerge?> = _pendingMerge.asStateFlow()
 
+    private val _launches = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Emits the instant [onAppClick] or [onProgramClick] begins a launch; the home surface zooms away on it. No replay, so a recomposed launcher does not repeat it. */
+    val launches: SharedFlow<Unit> = _launches.asSharedFlow()
+
+    private val _homeRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Emits each time the home surface is asked to return to its resting state. No replay: a launcher composed afterwards already starts there. */
+    val homeRequests: SharedFlow<Unit> = _homeRequests.asSharedFlow()
+
     /**
-     * Bumped (never read for its actual value, just its identity as a
-     * change signal) every time [onAppClick] fires — `MainActivity`'s own
-     * `PearTvLauncherApp` observes this to trigger the brief "mask the
-     * handoff" fade/scale-down on the launcher's own content the instant a
-     * launch begins. `0L` is the untouched initial value, which that
-     * observer skips so cold launch doesn't itself play the dip.
+     * Home pressed on the home screen, or Back at its root: closes every
+     * overlay, leaves Edit Mode, and hands focus back to the first dock tile.
+     * Recording that tile as focused up front expands the Top Shelf and makes
+     * a freshly composed dock start there.
      */
-    private val _launchTrigger = MutableStateFlow(0L)
-    val launchTrigger: StateFlow<Long> = _launchTrigger.asStateFlow()
+    fun requestHome() {
+        _pendingMerge.value = null
+        closeOptionsMenu()
+        exitEditMode()
+        closeFolder()
+        when (val first = dockItems.value.firstOrNull()) {
+            is LauncherGridItem.AppItem -> onAppFocused(first.app)
+            else -> _focusedItemId.value = null
+        }
+        _homeRequests.tryEmit(Unit)
+    }
 
     fun onAppFocused(app: TvApp) {
         _focusedApp.value = app
@@ -351,13 +371,14 @@ class LauncherViewModel(
     }
 
     fun onAppClick(app: TvApp, origin: LaunchOrigin? = null) {
-        _launchTrigger.value = System.nanoTime()
+        _launches.tryEmit(Unit)
         launchApp(app, origin)
     }
 
     /** Tier 3 (§3.1.2) — launches a Content Rows program's own deep link, falling back to the app itself if it has none. */
     fun onProgramClick(program: ChannelProgram) {
         val app = _focusedApp.value ?: return
+        _launches.tryEmit(Unit)
         launchContent(program.intentUri, app)
     }
 

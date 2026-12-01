@@ -88,4 +88,25 @@ object TvSprings {
         dampingRatio = 1.0f,
         stiffness = 800f,
     )
+
+    /**
+     * Top Shelf collapse and expand. Critically damped and retargetable, so a
+     * direction reversal mid-transition carries its velocity instead of
+     * restarting a fixed-duration curve.
+     */
+    val TopShelfExpansion: SpringSpec<Float> = spring(
+        dampingRatio = 1.0f,
+        stiffness = 225f,
+        visibilityThreshold = 0.001f,
+    )
+
+    /**
+     * Home surface settling back after an app closes. Critically damped at
+     * 8.25 rad/s: half way at about 200ms, at rest at about 700ms.
+     */
+    val HomeReturn: SpringSpec<Float> = spring(
+        dampingRatio = 1.0f,
+        stiffness = 68f,
+        visibilityThreshold = 0.001f,
+    )
 }

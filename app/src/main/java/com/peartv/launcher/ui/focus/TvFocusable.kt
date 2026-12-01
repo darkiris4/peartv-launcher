@@ -43,6 +43,9 @@ import kotlinx.coroutines.launch
 // Split the difference — noticeable, not dramatic.
 private const val MaxTiltDegrees = 14f
 private const val PressHoldMillis = 80L
+
+/** Pressed scale as a fraction of the focused scale, so every focusable compresses visibly whatever its lift. */
+private const val PressedScaleRatio = 0.925f
 private const val MaxShadowElevationPx = 48f
 
 /**
@@ -159,7 +162,7 @@ data class TvTilt(val rotationX: Float, val rotationY: Float)
  */
 fun Modifier.tvOSFocusable(
     focusedScale: Float = 1.15f,
-    pressedScale: Float = 1.08f,
+    pressedScale: Float = focusedScale * PressedScaleRatio,
     cornerRadius: Dp = 12.dp,
     glowColor: Color,
     dimUnfocused: Boolean = true,
