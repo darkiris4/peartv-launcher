@@ -53,9 +53,9 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.peartv.launcher.domain.model.TvApp
 import com.peartv.launcher.domain.repository.LaunchOrigin
-import com.peartv.launcher.ui.focus.TvTilt
-import com.peartv.launcher.ui.focus.tvOSFocusable
-import com.peartv.launcher.ui.motion.TvSprings
+import com.peartv.tvkit.focus.TvTilt
+import com.peartv.tvkit.focus.tvOSFocusable
+import com.peartv.tvkit.motion.TvSprings
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 

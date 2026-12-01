@@ -1,4 +1,4 @@
-package com.peartv.launcher.ui.focus
+package com.peartv.tvkit.focus
 
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.input.key.Key

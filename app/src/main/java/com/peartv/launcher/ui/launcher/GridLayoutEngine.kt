@@ -5,7 +5,7 @@ import com.peartv.launcher.domain.model.renumbered
 import com.peartv.launcher.domain.model.stableId
 import com.peartv.launcher.domain.model.withDock
 import com.peartv.launcher.domain.model.withPosition
-import com.peartv.launcher.ui.focus.DpadDirection
+import com.peartv.tvkit.focus.DpadDirection
 
 /**
  * Grid Reordering & Folders' §3 "Spatial Reordering & Tile Swapping Logic" —

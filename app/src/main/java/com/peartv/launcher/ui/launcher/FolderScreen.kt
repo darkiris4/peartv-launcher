@@ -1,5 +1,7 @@
 package com.peartv.launcher.ui.launcher
 
+import com.peartv.tvkit.sound.LocalTvSounds
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
@@ -50,7 +52,7 @@ import androidx.compose.ui.util.lerp
 import androidx.tv.material3.MaterialTheme
 import com.peartv.launcher.domain.model.TvApp
 import com.peartv.launcher.domain.repository.LaunchOrigin
-import com.peartv.launcher.ui.motion.TvSprings
+import com.peartv.tvkit.motion.TvSprings
 import com.peartv.launcher.ui.theme.ambientBackground
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -91,6 +93,7 @@ fun FolderScreen(
     onTilePositioned: (LayoutCoordinates) -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
+    val sounds = LocalTvSounds.current
     val titleFocusRequester = remember { FocusRequester() }
     val firstTileFocusRequester = remember { FocusRequester() }
     var titleInput by remember(folder.id) { mutableStateOf(folder.name) }
@@ -174,6 +177,7 @@ fun FolderScreen(
                         textAlign = TextAlign.Center,
                     ),
                     modifier = Modifier
+                        .onFocusChanged { if (it.isFocused) sounds?.onFocusMoved() }
                         .focusRequester(titleFocusRequester)
                         .onPreviewKeyEvent { event ->
                             if (event.type != KeyEventType.KeyDown || event.key != Key.DirectionDown) return@onPreviewKeyEvent false

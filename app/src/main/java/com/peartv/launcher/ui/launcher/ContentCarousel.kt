@@ -67,8 +67,10 @@ import com.peartv.launcher.domain.model.ChannelProgram
 import com.peartv.launcher.domain.model.ResolvedArtwork
 import com.peartv.launcher.domain.model.TvApp
 import com.peartv.launcher.domain.repository.ArtworkSource
-import com.peartv.launcher.ui.focus.FocusGainMillis
-import com.peartv.launcher.ui.focus.FocusLossMillis
+import com.peartv.tvkit.focus.FocusGainMillis
+import com.peartv.tvkit.focus.FocusLossMillis
+import com.peartv.tvkit.focus.directionFromKey
+import com.peartv.tvkit.sound.LocalTvSounds
 import com.peartv.launcher.ui.motion.kenBurnsTransform
 import com.peartv.launcher.ui.motion.rememberKenBurnsProgress
 import com.peartv.launcher.ui.theme.ambientPanelTint
@@ -283,6 +285,7 @@ fun ContentCarousel(
     }
 
     var isFocused by remember { mutableStateOf(false) }
+    val sounds = LocalTvSounds.current
     val focusIndicatorAlpha by animateFloatAsState(
         targetValue = if (isFocused) 1f else 0f,
         animationSpec = tween(if (isFocused) FocusGainMillis else FocusLossMillis),
@@ -303,14 +306,20 @@ fun ContentCarousel(
             .clip(RectangleShape)
             .focusRequester(focusRequester)
             .focusProperties { up = upFocusRequester }
-            .onFocusChanged { isFocused = it.isFocused }
+            .onFocusChanged {
+                isFocused = it.isFocused
+                if (it.isFocused) sounds?.onFocusMoved()
+            }
             .focusable()
             .onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                if (directionFromKey(event.key) != null) {
+                    sounds?.onDirectionKey(repeated = event.nativeKeyEvent.repeatCount > 0)
+                }
                 when (event.key) {
-                    Key.DirectionLeft -> { advance(-1); true }
-                    Key.DirectionRight -> { advance(1); true }
-                    Key.DirectionCenter, Key.Enter -> { onProgramClick(program); true }
+                    Key.DirectionLeft -> { advance(-1); sounds?.onPageTurned(); true }
+                    Key.DirectionRight -> { advance(1); sounds?.onPageTurned(); true }
+                    Key.DirectionCenter, Key.Enter -> { sounds?.onSelect(); onProgramClick(program); true }
                     else -> false
                 }
             }

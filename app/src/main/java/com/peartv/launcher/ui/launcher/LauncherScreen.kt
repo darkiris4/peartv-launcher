@@ -40,11 +40,11 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.peartv.launcher.domain.model.ChannelProgram
 import com.peartv.launcher.domain.model.TvApp
-import com.peartv.launcher.ui.focus.DpadDirection
-import com.peartv.launcher.ui.focus.LocalLastDpadDirection
-import com.peartv.launcher.ui.focus.directionFromKey
-import com.peartv.launcher.ui.motion.LocalReduceMotion
-import com.peartv.launcher.ui.motion.TvSprings
+import com.peartv.tvkit.focus.DpadDirection
+import com.peartv.tvkit.focus.LocalLastDpadDirection
+import com.peartv.tvkit.focus.directionFromKey
+import com.peartv.tvkit.motion.LocalReduceMotion
+import com.peartv.tvkit.motion.TvSprings
 import com.peartv.launcher.ui.theme.ambientBackground
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -70,7 +70,7 @@ import kotlinx.coroutines.delay
  * [Box] so it visually overlaps the hero's bottom edge without being a child
  * of it.
  *
- * Owns the shared "last D-pad direction" state that [com.peartv.launcher.ui.focus.tvOSFocusable]
+ * Owns the shared "last D-pad direction" state that [com.peartv.tvkit.focus.tvOSFocusable]
  * reads to pick each tile's tilt origin (§1.2) — captured once here via
  * `onPreviewKeyEvent` rather than duplicated per tile.
  *

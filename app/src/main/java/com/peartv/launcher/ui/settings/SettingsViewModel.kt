@@ -47,6 +47,13 @@ class SettingsViewModel(
     val transparencyEffectsEnabled: StateFlow<Boolean> = settingsRepository.transparencyEffectsEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
+    val navigationSoundsEnabled: StateFlow<Boolean> = settingsRepository.navigationSoundsEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    fun setNavigationSoundsEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setNavigationSoundsEnabled(enabled) }
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settingsRepository.setThemeMode(mode) }
     }

@@ -1,5 +1,6 @@
 package com.peartv.launcher.ui.motion
 
+import com.peartv.tvkit.motion.LocalReduceMotion
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat

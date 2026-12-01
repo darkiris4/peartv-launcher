@@ -36,6 +36,11 @@ enum class ArtworkSource { Native, Online, Automatic }
  * its own long-lived `CoroutineScope`.
  */
 interface SettingsRepository {
+    /** Appearance > Navigation Sounds. On by default; the system's sound effects setting also applies. */
+    val navigationSoundsEnabled: Flow<Boolean>
+
+    suspend fun setNavigationSoundsEnabled(enabled: Boolean)
+
     /** Defaults to [ThemeMode.Dark] — matches the app's dark-only look before theming existed at all (Decisions Log: "Theme"), and is *not* [ThemeMode.Automatic] specifically so existing installs' behavior doesn't silently change on upgrade. */
     val themeMode: Flow<ThemeMode>
 

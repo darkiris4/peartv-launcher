@@ -1,4 +1,4 @@
-package com.peartv.launcher.ui.motion
+package com.peartv.tvkit.motion
 
 import android.content.Context
 import android.provider.Settings

@@ -43,8 +43,8 @@ import androidx.tv.material3.Text
 import com.peartv.launcher.R
 import com.peartv.launcher.domain.repository.ArtworkSource
 import com.peartv.launcher.domain.repository.ThemeMode
-import com.peartv.launcher.ui.focus.FocusGainMillis
-import com.peartv.launcher.ui.focus.FocusLossMillis
+import com.peartv.tvkit.focus.FocusGainMillis
+import com.peartv.tvkit.focus.FocusLossMillis
 import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.delay
 
@@ -97,6 +97,7 @@ fun SettingsScreen(
     hasAnyProviderKey: Boolean,
     reduceMotionEnabled: Boolean,
     transparencyEffectsEnabled: Boolean,
+    navigationSoundsEnabled: Boolean,
     cachedBackdrop: ImageBitmap?,
     onThemeModeChange: (ThemeMode) -> Unit,
     onTmdbApiKeySave: (String) -> Unit,
@@ -104,6 +105,7 @@ fun SettingsScreen(
     onArtworkSourceChange: (ArtworkSource) -> Unit,
     onReduceMotionChange: (Boolean) -> Unit,
     onTransparencyEffectsChange: (Boolean) -> Unit,
+    onNavigationSoundsChange: (Boolean) -> Unit,
     onRefreshMetadata: () -> Unit,
     onResetSettings: () -> Unit,
     // Which of [route]'s own sub-routes was last navigated into from it, if
@@ -346,6 +348,8 @@ fun SettingsScreen(
                                 onReduceMotionChange = onReduceMotionChange,
                                 transparencyEffects = transparencyEffectsEnabled,
                                 onTransparencyEffectsChange = onTransparencyEffectsChange,
+                                navigationSounds = navigationSoundsEnabled,
+                                onNavigationSoundsChange = onNavigationSoundsChange,
                                 onOpenTheme = { onNavigate(SettingsRoute.Theme) },
                             )
                             SettingsRoute.Theme -> ThemeSettingsContent(

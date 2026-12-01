@@ -29,7 +29,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
-import com.peartv.launcher.ui.focus.tvOSFocusable
+import com.peartv.tvkit.focus.tvOSFocusable
 import com.peartv.launcher.ui.theme.settingsRowFill
 
 /**

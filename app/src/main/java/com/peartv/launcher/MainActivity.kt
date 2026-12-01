@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.provider.Settings
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import androidx.activity.ComponentActivity
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -57,10 +59,12 @@ import com.peartv.launcher.ui.launcher.LauncherViewModel
 import com.peartv.launcher.ui.launcher.LauncherViewModelFactory
 import com.peartv.launcher.ui.launcher.LocalTransparencyEffectsEnabled
 import com.peartv.launcher.ui.launcher.StatusBar
-import com.peartv.launcher.ui.motion.LocalReduceMotion
-import com.peartv.launcher.ui.motion.TvSprings
+import com.peartv.tvkit.motion.LocalReduceMotion
+import com.peartv.tvkit.motion.TvSprings
+import com.peartv.tvkit.sound.LocalTvSounds
+import com.peartv.tvkit.sound.TvSounds
 import com.peartv.launcher.ui.motion.homeTransitionModifier
-import com.peartv.launcher.ui.motion.isReduceMotionEnabled
+import com.peartv.tvkit.motion.isReduceMotionEnabled
 import com.peartv.launcher.ui.motion.predictiveBackTransform
 import com.peartv.launcher.ui.settings.SettingsRoute
 import com.peartv.launcher.ui.settings.SettingsScreen
@@ -86,6 +90,19 @@ import kotlinx.coroutines.runBlocking
 class MainActivity : ComponentActivity() {
 
     private var launcherViewModel: LauncherViewModel? = null
+    private lateinit var sounds: TvSounds
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            sounds.onBack()
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onDestroy() {
+        sounds.release()
+        super.onDestroy()
+    }
 
     /**
      * Home pressed while the launcher is already on screen rests the home
@@ -140,6 +157,7 @@ class MainActivity : ComponentActivity() {
 
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        sounds = TvSounds(applicationContext)
 
         // Flipped from exactly one place: `onFirstArtworkReady` below, once
         // `PearTvLauncherApp`'s own `currentDockArtwork` — the same signal
@@ -203,6 +221,7 @@ class MainActivity : ComponentActivity() {
             PearTvLauncherApp(
                 launcherViewModel = launcherViewModel,
                 settingsViewModel = settingsViewModel,
+                sounds = sounds,
                 onFirstArtworkReady = { isLauncherContentReady = true },
             )
         }
@@ -235,6 +254,7 @@ private const val ScreenTransitionMillis = 280
 private fun PearTvLauncherApp(
     launcherViewModel: LauncherViewModel,
     settingsViewModel: SettingsViewModel,
+    sounds: TvSounds,
     // Called (possibly more than once — idempotent) once the launcher
     // content has rendered enough to be captured for the Settings backdrop.
     // MainActivity's splash screen holds itself open until this fires (or
@@ -282,6 +302,9 @@ private fun PearTvLauncherApp(
     val reduceMotion = systemReduceMotion || reduceMotionOverride
     val transparencyEffectsEnabled by settingsViewModel.transparencyEffectsEnabled.collectAsStateWithLifecycle()
 
+    val navigationSoundsEnabled by settingsViewModel.navigationSoundsEnabled.collectAsStateWithLifecycle()
+    SideEffect { sounds.enabled = navigationSoundsEnabled }
+
     // A home request also leaves Settings.
     LaunchedEffect(launcherViewModel) {
         launcherViewModel.homeRequests.collect { screen = Screen.Launcher }
@@ -289,6 +312,7 @@ private fun PearTvLauncherApp(
 
     CompositionLocalProvider(
         LocalReduceMotion provides reduceMotion,
+        LocalTvSounds provides sounds,
         LocalTransparencyEffectsEnabled provides transparencyEffectsEnabled,
     ) {
     PearTvLauncherTheme(darkTheme = isDarkTheme) {
@@ -484,6 +508,7 @@ private fun PearTvLauncherApp(
                         hasAnyProviderKey = hasAnyProviderKey,
                         reduceMotionEnabled = reduceMotionOverride,
                         transparencyEffectsEnabled = transparencyEffectsEnabled,
+                        navigationSoundsEnabled = navigationSoundsEnabled,
                         cachedBackdrop = cachedSettingsBackdrop,
                         onThemeModeChange = settingsViewModel::setThemeMode,
                         onTmdbApiKeySave = settingsViewModel::setTmdbApiKey,
@@ -491,6 +516,7 @@ private fun PearTvLauncherApp(
                         onArtworkSourceChange = settingsViewModel::setArtworkSource,
                         onReduceMotionChange = settingsViewModel::setReduceMotionEnabled,
                         onTransparencyEffectsChange = settingsViewModel::setTransparencyEffectsEnabled,
+                        onNavigationSoundsChange = settingsViewModel::setNavigationSoundsEnabled,
                         onRefreshMetadata = launcherViewModel::refreshMetadata,
                         onResetSettings = settingsViewModel::resetSettings,
                         focusedChildRoute = lastChildRouteByParent[settingsBackStack.last()],

@@ -31,6 +31,8 @@ fun AppearanceSettingsContent(
     onReduceMotionChange: (Boolean) -> Unit,
     transparencyEffects: Boolean,
     onTransparencyEffectsChange: (Boolean) -> Unit,
+    navigationSounds: Boolean,
+    onNavigationSoundsChange: (Boolean) -> Unit,
     onOpenTheme: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -57,6 +59,12 @@ fun AppearanceSettingsContent(
             checked = transparencyEffects,
             onCheckedChange = onTransparencyEffectsChange,
             description = "Reduce blur and see-through panels for a more solid look",
+        )
+        SettingsToggleRow(
+            text = "Navigation Sounds",
+            checked = navigationSounds,
+            onCheckedChange = onNavigationSoundsChange,
+            description = "Play a sound when focus moves and when an item is chosen",
         )
     }
 }

@@ -1,4 +1,4 @@
-package com.peartv.launcher.ui.motion
+package com.peartv.tvkit.motion
 
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring

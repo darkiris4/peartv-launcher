@@ -47,8 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.peartv.launcher.domain.model.TvApp
-import com.peartv.launcher.ui.focus.tvOSFocusable
-import com.peartv.launcher.ui.motion.TvSprings
+import com.peartv.tvkit.focus.tvOSFocusable
+import com.peartv.tvkit.motion.TvSprings
 
 /**
  * Grid Reordering & Folders §5 "Closed State (Grid View Tile)" — a frosted-

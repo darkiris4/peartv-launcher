@@ -1,4 +1,4 @@
-package com.peartv.launcher.ui.focus
+package com.peartv.tvkit.focus
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -16,6 +16,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -32,8 +34,9 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.peartv.launcher.ui.motion.LocalReduceMotion
-import com.peartv.launcher.ui.motion.TvSprings
+import com.peartv.tvkit.motion.LocalReduceMotion
+import com.peartv.tvkit.motion.TvSprings
+import com.peartv.tvkit.sound.LocalTvSounds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -98,15 +101,14 @@ private val FocusHighlightStrokeWidth = 1.5.dp
  */
 private const val UnfocusedDimAlpha = 0.72f
 
-// internal, not private: AppTile's/FolderTile's per-tile focus label (§1.4)
-// reuse these same durations for their own label fade rather than
-// introducing new constants that could drift out of sync with this one.
-internal const val FocusGainMillis = 220
-internal const val FocusLossMillis = 250
+// Public: per-tile focus labels and other focus-linked fades reuse these
+// durations rather than introducing constants that could drift out of step.
+const val FocusGainMillis = 220
+const val FocusLossMillis = 250
 
 /**
  * The current 3D-tilt of a focusable, reported through [Modifier.tvOSFocusable]'s
- * `onTilt` callback so a caller ([com.peartv.launcher.ui.launcher.AppTile])
+ * `onTilt` callback so a caller (an app tile)
  * can offset a layer *inside* the tile against it for parallax depth (§1.2)
  * — the tilt itself stays owned here so it composites on the same
  * `graphicsLayer` as scale/clip.
@@ -184,6 +186,10 @@ fun Modifier.tvOSFocusable(
     var commitPending by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     val lastDirection = LocalLastDpadDirection.current
+    // Lets the screen layer send focus back here after an overlay closes (FocusMemory).
+    val sounds = LocalTvSounds.current
+    val focusMemory = LocalFocusMemory.current
+    val memoryRequester = remember { FocusRequester() }
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     // PRODUCT_SPEC.md §5 #7 — Apple's HIG requires depth/parallax/animated-
     // blur effects to be disabled when the platform's reduced-motion signal
@@ -312,12 +318,19 @@ fun Modifier.tvOSFocusable(
         // moving correctly — confirmed the hard way, via a real device where
         // nothing visibly reacted to a tile the accessibility tree swore was
         // focused.
+        .focusRequester(memoryRequester)
         .onFocusChanged {
             isFocused = it.isFocused
+            if (it.isFocused) focusMemory?.last = memoryRequester
+            if (it.isFocused) sounds?.onFocusMoved()
             onFocusChange(it.isFocused)
         }
         .focusable(interactionSource = interactionSource)
         .onKeyEvent { event ->
+            if (isFocused && event.type == KeyEventType.KeyDown && directionFromKey(event.key) != null) {
+                // Observed only: focus search still handles the key.
+                sounds?.onDirectionKey(repeated = event.nativeKeyEvent.repeatCount > 0)
+            }
             val isSelectKey = event.key == Key.DirectionCenter || event.key == Key.Enter
             if (!isFocused || !isSelectKey) return@onKeyEvent false
             when (event.type) {
@@ -339,6 +352,7 @@ fun Modifier.tvOSFocusable(
                     // repeats, never real input.
                     val isOrphanedRepeat = !isPressed && event.nativeKeyEvent.repeatCount > 0
                     if (!isOrphanedRepeat) {
+                        if (event.nativeKeyEvent.repeatCount == 0) sounds?.onSelect()
                         isPressed = true
                         // Plain-click commit, scheduled independently of
                         // `isPressed` (bug fix — see `LaunchedEffect(isPressed)`'s

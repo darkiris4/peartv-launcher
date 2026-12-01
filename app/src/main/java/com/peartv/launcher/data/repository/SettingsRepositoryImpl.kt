@@ -25,6 +25,7 @@ private object Keys {
     val CHANNELS_PROMPT_DISMISSED = booleanPreferencesKey("channels_prompt_dismissed")
     val REDUCE_MOTION_ENABLED = booleanPreferencesKey("reduce_motion_enabled")
     val TRANSPARENCY_EFFECTS_ENABLED = booleanPreferencesKey("transparency_effects_enabled")
+    val NAVIGATION_SOUNDS_ENABLED = booleanPreferencesKey("navigation_sounds_enabled")
 }
 
 /**
@@ -95,6 +96,13 @@ class SettingsRepositoryImpl(
 
     override val transparencyEffectsEnabled: Flow<Boolean> = context.settingsDataStore.data
         .map { it[Keys.TRANSPARENCY_EFFECTS_ENABLED] ?: true }
+
+    override val navigationSoundsEnabled: Flow<Boolean> = context.settingsDataStore.data
+        .map { it[Keys.NAVIGATION_SOUNDS_ENABLED] ?: true }
+
+    override suspend fun setNavigationSoundsEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.NAVIGATION_SOUNDS_ENABLED] = enabled }
+    }
 
     override suspend fun setThemeMode(mode: ThemeMode) {
         context.settingsDataStore.edit { it[Keys.THEME_MODE] = mode.name }

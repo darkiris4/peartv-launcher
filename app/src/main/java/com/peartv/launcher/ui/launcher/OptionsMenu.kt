@@ -32,7 +32,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import com.peartv.launcher.ui.focus.tvOSFocusable
+import com.peartv.tvkit.focus.tvOSFocusable
 import kotlinx.coroutines.delay
 
 /**

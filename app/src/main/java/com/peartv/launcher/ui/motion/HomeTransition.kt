@@ -1,5 +1,7 @@
 package com.peartv.launcher.ui.motion
 
+import com.peartv.tvkit.motion.LocalReduceMotion
+import com.peartv.tvkit.motion.TvSprings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable

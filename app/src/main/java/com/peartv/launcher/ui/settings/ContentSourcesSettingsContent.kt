@@ -1,5 +1,7 @@
 package com.peartv.launcher.ui.settings
 
+import com.peartv.tvkit.sound.LocalTvSounds
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -119,6 +121,7 @@ fun MetadataProvidersSettingsContent(
 ) {
     val focusManager = LocalFocusManager.current
     val keyFieldFocusRequester = remember { FocusRequester() }
+    val sounds = LocalTvSounds.current
     var keyInput by remember(tmdbApiKey) { mutableStateOf(tmdbApiKey.orEmpty()) }
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -133,6 +136,7 @@ fun MetadataProvidersSettingsContent(
                 fontSize = MaterialTheme.typography.bodyLarge.fontSize,
             ),
             modifier = Modifier
+                .onFocusChanged { if (it.isFocused) sounds?.onFocusMoved() }
                 .settingsInitialFocus(keyFieldFocusRequester)
                 .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp))
                 .padding(16.dp)
@@ -164,6 +168,7 @@ fun TvdbConfigurationSettingsContent(
 ) {
     val focusManager = LocalFocusManager.current
     val keyFieldFocusRequester = remember { FocusRequester() }
+    val sounds = LocalTvSounds.current
     var keyInput by remember(tvdbApiKey) { mutableStateOf(tvdbApiKey.orEmpty()) }
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -178,6 +183,7 @@ fun TvdbConfigurationSettingsContent(
                 fontSize = MaterialTheme.typography.bodyLarge.fontSize,
             ),
             modifier = Modifier
+                .onFocusChanged { if (it.isFocused) sounds?.onFocusMoved() }
                 .settingsInitialFocus(keyFieldFocusRequester)
                 .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp))
                 .padding(16.dp)

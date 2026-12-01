@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "peartv-launcher"
 include(":app")
+include(":tvkit")

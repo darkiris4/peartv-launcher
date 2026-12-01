@@ -24,14 +24,20 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedIconButton
 import androidx.tv.material3.OutlinedIconButtonDefaults
 import androidx.tv.material3.Text
-import com.peartv.launcher.ui.focus.FocusGainMillis
-import com.peartv.launcher.ui.focus.FocusLossMillis
+import com.peartv.tvkit.focus.FocusGainMillis
+import com.peartv.tvkit.focus.FocusLossMillis
+import com.peartv.tvkit.focus.directionFromKey
+import com.peartv.tvkit.sound.LocalTvSounds
 import kotlinx.coroutines.delay
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -91,6 +97,7 @@ fun StatusBar(
                 color = MaterialTheme.colorScheme.onBackground,
             )
             var isGearFocused by remember { mutableStateOf(false) }
+            val sounds = LocalTvSounds.current
             val gearRotation by animateFloatAsState(
                 targetValue = if (isGearFocused) 180f else 0f,
                 animationSpec = tween(if (isGearFocused) FocusGainMillis else FocusLossMillis),
@@ -102,11 +109,21 @@ fun StatusBar(
             // its own focused border, so the ring became invisible) — forced
             // transparent here so only the border ring shows.
             OutlinedIconButton(
-                onClick = onSettingsClick,
+                onClick = {
+                    sounds?.onSelect()
+                    onSettingsClick()
+                },
                 colors = OutlinedIconButtonDefaults.colors(focusedContainerColor = Color.Transparent),
                 modifier = Modifier
                     .focusRequester(settingsFocusRequester)
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && directionFromKey(event.key) != null) {
+                            sounds?.onDirectionKey(repeated = event.nativeKeyEvent.repeatCount > 0)
+                        }
+                        false
+                    }
                     .onFocusChanged {
+                        if (it.isFocused) sounds?.onFocusMoved()
                         isGearFocused = it.isFocused
                         onFocusChange(it.isFocused)
                     },
