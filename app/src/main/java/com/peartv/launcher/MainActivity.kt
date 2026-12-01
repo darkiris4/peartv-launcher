@@ -2,6 +2,7 @@ package com.peartv.launcher
 
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import com.peartv.launcher.ui.controlcenter.ControlCenter
 import com.peartv.launcher.ui.launcher.RenderTuning
 import com.peartv.launcher.ui.launcher.LocalRenderTuning
 import com.peartv.launcher.ui.launcher.LocalGlassArtworkHost
@@ -421,12 +422,23 @@ private fun PearTvLauncherApp(
                 val isTopShelfFocused = focusedItemId == null || focusedItemId in dockPackageNames
                 var isTopShelfIdle by remember { mutableStateOf(false) }
                 var isGearFocused by remember { mutableStateOf(false) }
+                var controlCenterOpen by remember { mutableStateOf(false) }
                 val openFolder by launcherViewModel.openFolder.collectAsStateWithLifecycle()
                 val statusBarAlpha by animateFloatAsState(
                     targetValue = if (isTopShelfFocused && !isTopShelfIdle && openFolder == null) 1f else 0f,
                     animationSpec = if (reduceMotion) snap() else TvSprings.TopShelfExpansion,
                     label = "statusBarCollapse",
                 )
+                // Settings draws a still of the launcher behind itself, taken
+                // while the launcher is still composed. A cold layer leaves
+                // the previous still in place.
+                val openAppSettings: () -> Unit = {
+                    scope.launch {
+                        runCatching { backdropLayer.toImageBitmap() }
+                            .onSuccess { cachedSettingsBackdrop = it }
+                        screen = Screen.Settings
+                    }
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -437,29 +449,14 @@ private fun PearTvLauncherApp(
                         backdropLayer = backdropLayer,
                         settingsFocusRequester = settingsFocusRequester,
                         // The dedicated Settings tile opens PearTV's own
-                        // settings; the status-pill gear goes to Android's
-                        // system settings (user-directed swap).
-                        // Settings draws a still of the launcher behind
-                        // itself, taken while the launcher is still composed.
-                        // A cold layer leaves the previous still in place.
-                        onOpenAppSettings = {
-                            scope.launch {
-                                runCatching { backdropLayer.toImageBitmap() }
-                                    .onSuccess { cachedSettingsBackdrop = it }
-                                screen = Screen.Settings
-                            }
-                        },
+                        // settings; the status-pill gear opens Control Center,
+                        // which holds a button for Android's system settings.
+                        onOpenAppSettings = openAppSettings,
                         onIdleChange = { isTopShelfIdle = it },
                         idleAllowed = !isGearFocused,
                     )
                     StatusBar(
-                        onSettingsClick = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                )
-                            }
-                        },
+                        onSettingsClick = { controlCenterOpen = true },
                         backdropLayer = backdropLayer,
                         settingsFocusRequester = settingsFocusRequester,
                         onFocusChange = { isGearFocused = it },
@@ -473,6 +470,13 @@ private fun PearTvLauncherApp(
                                 compositingStrategy = CompositingStrategy.ModulateAlpha
                             },
                     )
+                    if (controlCenterOpen) {
+                        ControlCenter(
+                            backdropLayer = backdropLayer,
+                            onClose = { controlCenterOpen = false },
+                            onOpenAppSettings = openAppSettings,
+                        )
+                    }
                 }
             }
             Screen.Settings -> {
