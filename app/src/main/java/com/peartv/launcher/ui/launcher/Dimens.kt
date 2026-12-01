@@ -25,20 +25,18 @@ import androidx.compose.ui.unit.dp
  * stretch — which is also what makes tray/grid tiles guaranteed identical,
  * since both now reference this same literal constant.
  *
- * 115dp (not the original 150dp) so that a full 6-tile top shelf fits
- * without horizontal scroll: 6*115 + 5*TileSpacing + 2*ScreenSafeAreaHorizontal
- * = 926dp, comfortably inside this device's measured ~960dp logical width
- * (confirmed via on-device accessibility-bounds measurement — 1920px
- * bounds ÷ 2.0 density). At 150dp, six tiles needed ~1060dp — wider than the
- * screen, forcing a scroll the tray should never need. This also nudges
- * AppGrid from 5 to 6 columns at this width, still within §3.1's "5–6
- * columns" target.
+ * 130dp is Apple's six-column tvOS grid at two points per dp: 260pt tiles,
+ * 40pt gaps and 80pt side margins on a 1920x1080 canvas, so six tiles fill
+ * this device's 960dp logical width without horizontal scroll.
  */
-val TileWidth = 115.dp
+val TileWidth = 130.dp
 const val TileAspectRatio = 5f / 3f
 val TileHeight: Dp = TileWidth / TileAspectRatio
 val TileCornerRadius = 12.dp
-val TileSpacing = 24.dp
+val TileSpacing = 20.dp
+
+/** The least vertical gap between home screen rows; four rows of tiles and labels share a 540dp screen. */
+val MinRowSpacing = 12.dp
 
 /**
  * PRODUCT_SPEC.md §1.4 per-tile focus label — reserved *permanently*
@@ -57,9 +55,9 @@ val FocusLabelHeight = 20.dp
 /** Tile + its reserved label space — the actual per-item height grid rows need to account for (§1.4). Tray tiles don't reserve this — see `TopShelfTrayHeight`. */
 val TopShelfItemHeight: Dp = TileHeight + FocusLabelSpacing + FocusLabelHeight
 
-/** TV overscan-safe inset for the grid and hero text — reference used 48px on a desktop viewport (§3.1.1). */
-val ScreenSafeAreaHorizontal = 48.dp
-val ScreenSafeAreaVertical = 27.dp
+/** TV overscan-safe inset for the grid and hero text: tvOS's 80pt sides and 60pt top and bottom. */
+val ScreenSafeAreaHorizontal = 40.dp
+val ScreenSafeAreaVertical = 30.dp
 
 /**
  * Top-shelf glass tray — PRODUCT_SPEC.md §3.1.1's `.tile-row-glass`
@@ -83,8 +81,11 @@ val ScreenSafeAreaVertical = 27.dp
  * with breathing room from the screen edge rather than a full-bleed bar.
  */
 val TrayPaddingVertical = 16.dp
-val TrayCornerRadius = 24.dp
-val TrayOuterMargin = 32.dp
+/** Concentric with the tiles it holds: their corner radius plus the padding around them. */
+val TrayCornerRadius = TileCornerRadius + TrayPaddingVertical
+
+/** With the tray's inner padding this totals [ScreenSafeAreaHorizontal], keeping dock and grid columns aligned. */
+val TrayOuterMargin = ScreenSafeAreaHorizontal - TrayPaddingVertical
 
 /** Soft drop shadow under the glass tray so it reads as floating (user-directed) — subtle, and near-invisible on a dark background by nature. */
 val TrayShadowElevation = 12.dp

@@ -316,14 +316,14 @@ fun LauncherScreen(
             // dead gap at the bottom. Horizontal spacing (dock tile gaps,
             // grid column gaps) is untouched — it's load-bearing for the
             // exact 6-column fit above; only this vertical rhythm flexes.
-            // Floored at [TileSpacing] so a screen tighter than expected
+            // Floored at [MinRowSpacing] so a screen tighter than expected
             // degrades to the old fixed gap instead of going negative.
             val availableForRows = screenHeight - ScreenSafeAreaVertical * 2
             val rowGapCount = totalRows - 1
             val effectiveRowSpacing = if (rowGapCount > 0) {
-                ((availableForRows - collapsedRowSlotHeight * totalRows) / rowGapCount).coerceAtLeast(TileSpacing)
+                ((availableForRows - collapsedRowSlotHeight * totalRows) / rowGapCount).coerceAtLeast(MinRowSpacing)
             } else {
-                TileSpacing
+                MinRowSpacing
             }
             // The dock's own real container height at this tile size —
             // equal [TrayPaddingVertical] padding on every side (this
@@ -714,6 +714,7 @@ fun LauncherScreen(
                 FolderScreen(
                     folder = folderRenderValue,
                     originBounds = openingFolderBounds,
+                    tileWidth = collapsedTileWidth,
                     expanded = openFolder != null,
                     backEnabled = openFolder != null && optionsMenu == null && pendingMerge == null,
                     onBack = viewModel::closeFolder,

@@ -71,7 +71,7 @@ const val SystemSettingsPackageName = "com.android.tv.settings"
  * `MaxTiltDegrees`, 14°, fires in full the instant a tile gains focus —
  * `TvFocusable.kt`'s own tilt-snap doc) works out to ~9.8dp — more than
  * [ArtParallaxOverscan]'s margin covers on this app's actual tile size
- * (`TileWidth` 115dp / `TileHeight` ~69dp, `Dimens.kt`), so the art slid
+ * (`TileWidth` / `TileHeight`, `Dimens.kt`), so the art slid
  * past its own overscanned edge and exposed a sliver of the tile's solid
  * [AppTile]'s own `accentColor` fill underneath — visible as a flash of a
  * curated brand color (e.g. Plex's yellow) "peeking behind" the artwork for
@@ -309,7 +309,10 @@ fun AppTile(
             val banner = app.banner
             val isDarkBackground = MaterialTheme.colorScheme.background.luminance() < 0.5f
             val artOverride = tileArtOverrideFor(app.packageName, isDarkBackground)
-            if (artOverride != null) {
+            val layers = app.layers
+            if (layers != null) {
+                LayeredTileArt(layers, tilt, isFocused, app.label)
+            } else if (artOverride != null) {
                 // Bundled art for apps listed in TileArtOverrides.kt, drawn
                 // instead of the banner the app declares for itself.
                 Image(
@@ -363,7 +366,7 @@ fun AppTile(
             ) {
                 Text(
                     text = app.label,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

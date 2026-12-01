@@ -66,6 +66,16 @@ Requires JDK 17+ and the Android SDK. The Gradle wrapper is checked in and pinne
 adb shell cmd package set-home-activity com.peartv.launcher/.MainActivity
 ```
 
+## Layered tile art
+
+A tile can be drawn as two or three layers that separate under the focus tilt. Copy PNGs, 400x240, to the device and restart the launcher:
+
+```
+/sdcard/Android/data/com.peartv.launcher/files/tile-layers/<package name>/back.png
+/sdcard/Android/data/com.peartv.launcher/files/tile-layers/<package name>/middle.png   (optional)
+/sdcard/Android/data/com.peartv.launcher/files/tile-layers/<package name>/front.png
+```
+
 ## Support the project
 
 If you enjoy using PearTV Launcher, consider buying me a coffee.

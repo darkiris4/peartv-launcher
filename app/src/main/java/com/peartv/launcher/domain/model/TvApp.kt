@@ -48,4 +48,6 @@ data class TvApp(
     val tmdbProviderId: Int? = null,
     /** `ApplicationInfo.category`, human-readable — Grid Reordering & Folders' Decision #5 Tier 2 opportunistic folder-naming source; `null` when undeclared (most real installed apps, confirmed — this is why folder auto-naming always has a Tier 3 fallback). */
     val category: String? = null,
+    /** Layered art for this app when the device holds some; takes precedence over [banner] on tiles. */
+    val layers: TileLayers? = null,
 )

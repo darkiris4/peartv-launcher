@@ -46,6 +46,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
@@ -91,6 +92,8 @@ fun FolderScreen(
     optionsMenuTargetId: String? = null,
     onOpenOptionsMenu: () -> Unit = {},
     onTilePositioned: (LayoutCoordinates) -> Unit = {},
+    // Matches the home screen's tiles, which are sized from the screen width.
+    tileWidth: Dp = TileWidth,
 ) {
     val focusManager = LocalFocusManager.current
     val sounds = LocalTvSounds.current
@@ -205,7 +208,7 @@ fun FolderScreen(
                             isOptionsMenuTarget = isOptionsMenuTarget,
                             onPositioned = if (isOptionsMenuTarget) onTilePositioned else ({}),
                             modifier = Modifier
-                                .width(TileWidth)
+                                .width(tileWidth)
                                 .aspectRatio(TileAspectRatio)
                                 .then(if (index == 0) Modifier.focusRequester(firstTileFocusRequester) else Modifier),
                         )

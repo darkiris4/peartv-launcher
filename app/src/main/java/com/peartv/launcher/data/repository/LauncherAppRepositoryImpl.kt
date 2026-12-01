@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.util.Log
+import com.peartv.launcher.data.image.TileLayerLoader
 import com.peartv.launcher.data.image.dominantColorArgb
 import com.peartv.launcher.data.image.toHardwareBitmap
 import com.peartv.launcher.domain.model.TvApp
@@ -32,6 +33,8 @@ class LauncherAppRepositoryImpl(
     private val context: Context,
     private val appEnrichmentRepository: AppEnrichmentRepository,
 ) : LauncherAppRepository {
+
+    private val tileLayerLoader = TileLayerLoader(context)
 
     private val _apps = MutableStateFlow<List<TvApp>>(emptyList())
     override val apps: StateFlow<List<TvApp>> = _apps.asStateFlow()
@@ -98,6 +101,11 @@ class LauncherAppRepositoryImpl(
                 pinnedToTopShelf = enrichment?.pinnedToTopShelf ?: false,
                 tmdbProviderId = enrichment?.tmdbProviderId,
                 category = categoryLabel(activityInfo.applicationInfo.category),
+                layers = runCatching { tileLayerLoader.load(activityInfo.packageName) }
+                    .getOrElse {
+                        Log.w(TAG, "Failed to load tile layers for ${activityInfo.packageName}", it)
+                        null
+                    },
             )
         }.getOrElse {
             Log.w(TAG, "Skipping unresolvable leanback activity: ${activityInfo.packageName}", it)
