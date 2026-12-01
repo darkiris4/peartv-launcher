@@ -1,5 +1,6 @@
 package com.peartv.launcher.ui.launcher
 
+import androidx.compose.animation.EnterExitState
 import android.content.Context
 import android.util.Log
 import androidx.compose.animation.AnimatedContent
@@ -346,7 +347,14 @@ fun ContentCarousel(
         ) { (crossfadeIndex, crossfadePhase) ->
             val crossfadeProgram = channel.programs.getOrNull(crossfadeIndex) ?: return@AnimatedContent
             when (crossfadePhase) {
-                CarouselPhase.Poster -> PosterBackdrop(crossfadeProgram, resolvedBackdrops[crossfadeIndex], activeApp)
+                CarouselPhase.Poster -> PosterBackdrop(
+                    program = crossfadeProgram,
+                    resolvedArtwork = resolvedBackdrops[crossfadeIndex],
+                    activeApp = activeApp,
+                    // Not while sliding in or out.
+                    settled = transition.currentState == EnterExitState.Visible &&
+                        transition.targetState == EnterExitState.Visible,
+                )
                 CarouselPhase.Trailer -> {
                     TrailerPlayer(
                         uri = crossfadeProgram.previewVideoUri.orEmpty(),
@@ -451,6 +459,7 @@ private fun PosterBackdrop(
     program: ChannelProgram,
     resolvedArtwork: ResolvedArtwork?,
     activeApp: TvApp?,
+    settled: Boolean,
 ) {
     val posterUri = program.posterArtUri
     // Ambient Ken Burns motion (ui/motion/KenBurns.kt) on both real-art
@@ -471,6 +480,7 @@ private fun PosterBackdrop(
                 resolvedArtwork.width.toFloat() / resolvedArtwork.height >= LandscapeAspectRatioThreshold
             if (isLandscape) {
                 val progress = rememberKenBurnsProgress()
+                PublishGlassArtwork(resolvedArtwork.url, settled, progress, topShelfFades())
                 AsyncImage(
                     model = resolvedArtwork.url,
                     contentDescription = program.title,
@@ -484,6 +494,7 @@ private fun PosterBackdrop(
                     resolvedArtwork.url,
                     program.title,
                     resolvedArtwork.width.toFloat() / resolvedArtwork.height.coerceAtLeast(1),
+                    settled,
                 )
             }
         }
@@ -504,6 +515,7 @@ private fun PosterBackdrop(
             }
             program.posterAspectRatio >= LandscapeAspectRatioThreshold -> {
                 val progress = rememberKenBurnsProgress()
+                PublishGlassArtwork(posterUri, settled, progress, topShelfFades())
                 AsyncImage(
                     model = posterUri,
                     contentDescription = program.title,
@@ -514,7 +526,7 @@ private fun PosterBackdrop(
                 )
             }
             else -> {
-                PortraitPosterBackdrop(posterUri, program.title, program.posterAspectRatio)
+                PortraitPosterBackdrop(posterUri, program.title, program.posterAspectRatio, settled)
             }
         }
     }
@@ -540,8 +552,14 @@ private fun PosterBackdrop(
  * gives portrait art in a landscape hero.
  */
 @Composable
-private fun PortraitPosterBackdrop(posterUri: String, title: String, aspectRatio: Float) {
+private fun PortraitPosterBackdrop(posterUri: String, title: String, aspectRatio: Float, settled: Boolean) {
     val progress = rememberKenBurnsProgress()
+    // Only the inset pans, clear of the chrome: behind the glass is the still,
+    // washed-out fill.
+    val wash = MaterialTheme.colorScheme.background.copy(alpha = 0.6f)
+    val shelfFades = topShelfFades()
+    val fades = remember(wash, shelfFades) { listOf<ArtworkFade>(arrayOf(0f to wash, 1f to wash)) + shelfFades }
+    PublishGlassArtwork(posterUri, settled, pan = null, fades = fades)
     Box(modifier = Modifier.fillMaxSize()) {
         AsyncImage(
             model = posterUri,

@@ -51,6 +51,9 @@
         android:theme="@style/Theme.PearTvLauncher"
         android:hardwareAccelerated="true">
 
+        <!-- Lets system tracing record the app's own sections in release builds. -->
+        <profileable android:shell="true" />
+
         <!-- PRODUCT_SPEC.md §2.1 — CATEGORY_HOME + CATEGORY_LEANBACK_LAUNCHER
              is a true launcher replacement (ACTION_MAIN/CATEGORY_HOME
              resolution), not an accessibility overlay. singleTask keeps this

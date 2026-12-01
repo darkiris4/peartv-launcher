@@ -1,0 +1,90 @@
+package com.peartv.launcher.ui.launcher
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.tv.material3.MaterialTheme
+import com.peartv.launcher.data.image.BlurredArtworkCache
+import com.peartv.launcher.ui.theme.ambientPanelTint
+
+/** The color stops of a full-height vertical gradient drawn over the artwork. */
+typealias ArtworkFade = Array<Pair<Float, Color>>
+
+/**
+ * What glass chrome can draw in place of a live blur of the hero: the artwork
+ * blurred once, the [pan] the sharp copy is drawn with (null when it holds
+ * still), and the [fades] laid over it. Fades stay fixed to the screen while
+ * the image moves beneath them, exactly as they do over the sharp artwork.
+ */
+class GlassArtwork(
+    val image: ImageBitmap,
+    val pan: State<Float>?,
+    val fades: List<ArtworkFade>,
+)
+
+/** Where the hero publishes its [GlassArtwork] for the panels drawn over it. */
+class GlassArtworkHost {
+    var artwork by mutableStateOf<GlassArtwork?>(null)
+
+    /** False while the hero is collapsing or collapsed, when only a capture of the screen is accurate. */
+    var heroResting by mutableStateOf(false)
+}
+
+val LocalGlassArtworkHost = staticCompositionLocalOf<GlassArtworkHost?> { null }
+
+/**
+ * Publishes the blurred copy of [model] for as long as this stays composed and
+ * [active]. While nothing is published, as during a slide between two images,
+ * panels blur the screen live.
+ */
+@Composable
+fun PublishGlassArtwork(model: String, active: Boolean, pan: State<Float>?, fades: List<ArtworkFade>) {
+    val host = LocalGlassArtworkHost.current ?: return
+    if (!LocalRenderTuning.current.cachedGlass) return
+    val context = LocalContext.current
+    val image by produceState(BlurredArtworkCache.peek(model)?.asImageBitmap(), model) {
+        value = BlurredArtworkCache.load(context, model)?.asImageBitmap()
+    }
+    DisposableEffect(host, image, active, pan, fades) {
+        val published = image?.takeIf { active }?.let { GlassArtwork(it, pan, fades) }
+        if (published != null) host.artwork = published
+        onDispose {
+            if (published != null && host.artwork === published) host.artwork = null
+        }
+    }
+}
+
+/**
+ * The fades the Top Shelf lays along its bottom edge: the blend into the page
+ * and, with [textScrim], the darker band behind the title.
+ */
+@Composable
+fun topShelfFades(textScrim: Boolean = true): List<ArtworkFade> {
+    val page = MaterialTheme.ambientPanelTint()
+    val scrim = MaterialTheme.colorScheme.scrim
+    return remember(page, scrim, textScrim) {
+        listOfNotNull(
+            featheredEdgeStops(color = page, start = 1f - VignetteBottomFraction, end = 1f),
+            if (textScrim) {
+                featheredEdgeStops(
+                    color = scrim,
+                    start = 1f - TopShelfTextScrimFraction,
+                    end = 1f,
+                    maxAlpha = TopShelfTextScrimMaxAlpha,
+                )
+            } else {
+                null
+            },
+        )
+    }
+}

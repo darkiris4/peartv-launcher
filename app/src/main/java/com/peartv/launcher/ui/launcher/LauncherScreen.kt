@@ -1,5 +1,6 @@
 package com.peartv.launcher.ui.launcher
 
+import androidx.compose.runtime.SideEffect
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -211,9 +212,11 @@ fun LauncherScreen(
         animationSpec = if (reduceMotion) snap() else TvSprings.TopShelfExpansion,
         label = "heroExpansion",
     )
+    val glassHost = LocalGlassArtworkHost.current
     // A retargeted spring can carry velocity slightly past either end, and
     // every consumer below treats this as an alpha or an interpolation factor.
     val expansionProgress = animatedExpansion.coerceIn(0f, 1f)
+    SideEffect { glassHost?.heroResting = expansionProgress > HeroRestingProgress }
 
     // Top Shelf idle: with channel art on screen and no input for a while, the
     // dock and the grid peek slide off the bottom edge and leave the artwork
@@ -551,7 +554,7 @@ fun LauncherScreen(
                     // content is already fading toward transparent, so the
                     // layer freezes on the last *full-opacity* frame, which
                     // is what the collapsed dock/grid backdrops blur.
-                    capturing = expansionProgress > 0.98f,
+                    capturing = expansionProgress > HeroRestingProgress,
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     if (expansionProgress > 0f) {
@@ -793,6 +796,9 @@ private fun columnCount(maxWidth: androidx.compose.ui.unit.Dp, tileWidth: androi
     val available = maxWidth - ScreenSafeAreaHorizontal * 2
     return ((available + TileSpacing) / (tileWidth + TileSpacing)).toInt().coerceAtLeast(1)
 }
+
+/** Expansion beyond which the hero counts as at rest: it is captured, and panels may use its cached blur. */
+private const val HeroRestingProgress = 0.98f
 
 /** Input-free time on a dock tile with channel art before the dock slides away. */
 private const val TopShelfIdleMillis = 10_000L

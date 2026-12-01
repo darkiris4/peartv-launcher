@@ -1,5 +1,7 @@
 package com.peartv.launcher.ui.motion
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
 import com.peartv.tvkit.motion.LocalReduceMotion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -114,10 +116,20 @@ fun rememberKenBurnsProgress(): State<Float> {
  */
 fun Modifier.kenBurnsTransform(progress: State<Float>): Modifier = this.graphicsLayer {
     val value = progress.value
-    val scale = 1f + (KenBurnsMaxScale - 1f) * value
+    val scale = kenBurnsScale(value)
     scaleX = scale
     scaleY = scale
-    translationX = size.width * KenBurnsPanFraction * value
-    translationY = size.height * KenBurnsPanFraction * 0.5f * value
+    val offset = kenBurnsOffset(value, size)
+    translationX = offset.x
+    translationY = offset.y
     clip = true
 }
+
+/** The zoom about the centre at [progress]. */
+fun kenBurnsScale(progress: Float): Float = 1f + (KenBurnsMaxScale - 1f) * progress
+
+/** The drift at [progress] of artwork occupying [size]. */
+fun kenBurnsOffset(progress: Float, size: Size): Offset = Offset(
+    x = size.width * KenBurnsPanFraction * progress,
+    y = size.height * KenBurnsPanFraction * 0.5f * progress,
+)

@@ -1,5 +1,8 @@
 package com.peartv.launcher.ui.launcher
 
+import com.peartv.launcher.ui.motion.rememberKenBurnsProgress
+import com.peartv.launcher.ui.motion.kenBurnsTransform
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
@@ -33,7 +36,6 @@ import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import com.peartv.launcher.domain.model.TmdbBackdrop
 import com.peartv.launcher.domain.model.TvApp
-import com.peartv.launcher.ui.motion.kenBurns
 import com.peartv.launcher.ui.theme.ambientPanelTint
 
 private const val HeroTransitionMillis = 400
@@ -158,13 +160,21 @@ fun HeroBanner(
                 // Ambient Ken Burns motion (ui/motion/KenBurns.kt) — real
                 // artwork only, unlike Tier 2's flat sampled-color fill
                 // below, which has nothing for a zoom/pan to act on.
+                val progress = rememberKenBurnsProgress()
+                PublishGlassArtwork(
+                    model = backdropUrl,
+                    active = transition.currentState == EnterExitState.Visible &&
+                        transition.targetState == EnterExitState.Visible,
+                    pan = progress,
+                    fades = topShelfFades(),
+                )
                 AsyncImage(
                     model = backdropUrl,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .kenBurns(),
+                        .kenBurnsTransform(progress),
                 )
             } else if (heroArtOverride != null) {
                 // Same override as AppTile's tile art — without it the Tier 2

@@ -1,5 +1,9 @@
 package com.peartv.launcher
 
+import com.peartv.launcher.ui.launcher.RenderTuning
+import com.peartv.launcher.ui.launcher.LocalRenderTuning
+import com.peartv.launcher.ui.launcher.LocalGlassArtworkHost
+import com.peartv.launcher.ui.launcher.GlassArtworkHost
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.content.Intent
@@ -325,7 +329,12 @@ private fun PearTvLauncherApp(
         launcherViewModel.homeRequests.collect { screen = Screen.Launcher }
     }
 
+    val renderTuning = remember { RenderTuning.read(context) }
+    val glassArtworkHost = remember { GlassArtworkHost() }
+
     CompositionLocalProvider(
+        LocalRenderTuning provides renderTuning,
+        LocalGlassArtworkHost provides glassArtworkHost,
         LocalReduceMotion provides reduceMotion,
         LocalTvSounds provides sounds,
         LocalTransparencyEffectsEnabled provides transparencyEffectsEnabled,

@@ -1,5 +1,14 @@
 package com.peartv.launcher.ui.launcher
 
+import com.peartv.launcher.ui.motion.kenBurnsScale
+import com.peartv.launcher.ui.motion.kenBurnsOffset
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
@@ -32,6 +41,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.tv.material3.MaterialTheme
 import com.peartv.launcher.ui.theme.ambientPanelTint
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /**
  * Appearance > Transparency Effects (default `true`, matches this app's look
@@ -140,9 +150,21 @@ fun Modifier.backdropBlur(
     val scratch = rememberGraphicsLayer()
     val density = LocalDensity.current
     var originInWindow by remember { mutableStateOf(Offset.Zero) }
+    val host = LocalGlassArtworkHost.current
+    val screen = LocalWindowInfo.current.containerSize
+    // The pre-blurred copy matches only the light blur over a resting hero.
+    val cached = host?.artwork?.takeIf {
+        transparencyEffectsEnabled && host.heroResting && blurRadius <= DockBlurRadius + 0.5.dp
+    }
     this
         .onGloballyPositioned { originInWindow = it.positionInWindow() }
         .drawWithCache {
+            if (cached != null) {
+                return@drawWithCache onDrawBehind {
+                    drawCachedArtwork(cached, originInWindow, screen.toSize())
+                    drawRect(tint)
+                }
+            }
             if (!transparencyEffectsEnabled) {
                 // Skips the RenderEffect capture/blur below entirely, not
                 // just its visual result — see LocalTransparencyEffectsEnabled's
@@ -174,6 +196,36 @@ fun Modifier.backdropBlur(
                 drawRect(tint)
             }
         }
+}
+
+/**
+ * Draws the part of [artwork] that lies behind an element at [origin] on a
+ * [screen]-sized hero. Reading the pan here redraws only the element's own
+ * layer when the artwork moves.
+ */
+private fun DrawScope.drawCachedArtwork(artwork: GlassArtwork, origin: Offset, screen: Size) {
+    val progress = artwork.pan?.value ?: 0f
+    val drift = if (artwork.pan != null) kenBurnsOffset(progress, screen) else Offset.Zero
+    clipRect {
+        translate(-origin.x, -origin.y) {
+            withTransform({
+                translate(drift.x, drift.y)
+                scale(kenBurnsScale(progress), pivot = Offset(screen.width / 2f, screen.height / 2f))
+            }) {
+                drawImage(
+                    image = artwork.image,
+                    dstSize = IntSize(screen.width.roundToInt(), screen.height.roundToInt()),
+                    filterQuality = FilterQuality.Low,
+                )
+            }
+            artwork.fades.forEach { stops ->
+                drawRect(
+                    brush = Brush.verticalGradient(colorStops = stops, startY = 0f, endY = screen.height),
+                    size = screen,
+                )
+            }
+        }
+    }
 }
 
 /**
