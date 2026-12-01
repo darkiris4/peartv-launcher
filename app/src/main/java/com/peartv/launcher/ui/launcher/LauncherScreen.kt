@@ -710,7 +710,7 @@ fun LauncherScreen(
                         backdropLayer = backdropLayer,
                         // Light blur over the live hero when expanded; heavy
                         // over the frozen still once collapsed (user-directed).
-                        blurRadius = lerp(CollapsedBlurRadius, DockBlurRadius, expansionProgress),
+                        blurRadius = lerp(collapsedBlurRadius(), DockBlurRadius, expansionProgress),
                         // User-directed: Up from a dock tile should always
                         // reach something — the carousel when this app has
                         // one, straight to Settings otherwise (there's no

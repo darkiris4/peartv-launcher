@@ -169,7 +169,8 @@ fun Modifier.backdropBlur(
     val screen = LocalWindowInfo.current.containerSize
     // Clear glass replaces the light frosted panel and eases into the heavy
     // collapsed frost as the blur grows towards it.
-    val amount = if (cornerRadius != null && isLiquidGlass()) liquidAmount(blurRadius) else 0f
+    val collapsed = collapsedBlurRadius()
+    val amount = if (cornerRadius != null && isLiquidGlass()) liquidAmount(blurRadius, collapsed) else 0f
     val liquid = amount > 0f
     val pane = remember(liquid) { if (liquid) LiquidGlassShader() else null }
     val panePaint = remember { Paint() }
@@ -321,8 +322,23 @@ fun Modifier.panelClip(shape: Shape, liquid: Boolean = isLiquidGlass()): Modifie
     if (liquid) this else clip(shape)
 
 /** How much of the clear glass a panel blurred by [blurRadius] shows: 1 at the dock's light blur, 0 collapsed. */
-fun liquidAmount(blurRadius: Dp): Float =
-    ((CollapsedBlurRadius - blurRadius) / (CollapsedBlurRadius - DockBlurRadius)).coerceIn(0f, 1f)
+fun liquidAmount(blurRadius: Dp, collapsed: Dp): Float =
+    ((collapsed - blurRadius) / (collapsed - DockBlurRadius)).coerceIn(0f, 1f)
+
+/**
+ * The blur behind the app grid and the collapsed tray: [CollapsedBlurRadius],
+ * or under clear glass the radius that gives [LiquidGlassSpec.CollapsedSoftness],
+ * where the sharper artwork shows.
+ */
+@Composable
+fun collapsedBlurRadius(): Dp {
+    if (!isLiquidGlass()) return CollapsedBlurRadius
+    val screenWidth = LocalWindowInfo.current.containerSize.width
+    val deviation = LiquidGlassSpec.CollapsedSoftness * screenWidth / 1920f
+    // The inverse of the deviation a quarter-size frosted blur has.
+    val radius = (deviation / BlurDownscale - 0.5f) / 0.57735f * BlurDownscale
+    return with(LocalDensity.current) { radius.toDp() }
+}
 
 /** True when panels are drawn as clear glass, which brings its own rim and needs no tint. */
 @Composable

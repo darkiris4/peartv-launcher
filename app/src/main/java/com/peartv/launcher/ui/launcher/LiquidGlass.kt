@@ -23,6 +23,15 @@ object LiquidGlassSpec {
 
     /** White laid over dark artwork so the pane stays visible. */
     const val DarkArtworkLift = 0.05f
+
+    /** Standard deviation of the blur behind the app grid and the collapsed tray. */
+    const val CollapsedSoftness = 21f
+
+    /** How much of that blurred artwork shows through the dark theme's grid tint. */
+    const val GridShowThrough = 0.70f
+
+    /** The same for the collapsed tray. */
+    const val TrayShowThrough = 0.80f
 }
 
 private const val ReferenceWidth = 1920f

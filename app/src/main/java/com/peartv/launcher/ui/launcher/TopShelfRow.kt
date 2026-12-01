@@ -1,5 +1,7 @@
 package com.peartv.launcher.ui.launcher
 
+import androidx.compose.ui.graphics.luminance
+import androidx.tv.material3.MaterialTheme
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.horizontalScroll
@@ -80,9 +82,14 @@ fun TopShelfRow(
     restoreFocusId: String? = null,
 ) {
     val shape = RoundedCornerShape(TrayCornerRadius)
-    val tint = glassTint()
     // How far the tray is towards clear glass; 0 when it is a frosted panel.
-    val clear = if (isLiquidGlass()) liquidAmount(blurRadius) else 0f
+    val clear = if (isLiquidGlass()) liquidAmount(blurRadius, collapsedBlurRadius()) else 0f
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val tint = if (isLiquidGlass() && dark) {
+        glassTint().copy(alpha = 1f - LiquidGlassSpec.TrayShowThrough)
+    } else {
+        glassTint()
+    }
 
     Box(
         modifier = modifier

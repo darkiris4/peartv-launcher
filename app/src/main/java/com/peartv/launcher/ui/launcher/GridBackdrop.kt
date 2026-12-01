@@ -24,7 +24,7 @@ fun GridBackdrop(
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = modifier.backdropBlur(backdropLayer, gridBackdropTint(), CollapsedBlurRadius),
+        modifier = modifier.backdropBlur(backdropLayer, gridBackdropTint(), collapsedBlurRadius()),
     )
 }
 
@@ -32,7 +32,11 @@ fun GridBackdrop(
 private fun gridBackdropTint(): Color {
     val baseTint = MaterialTheme.ambientPanelTint()
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val alpha = if (isDarkTheme) GridBackdropTintAlphaDark else GridBackdropTintAlphaLight
+    val alpha = when {
+        !isDarkTheme -> GridBackdropTintAlphaLight
+        isLiquidGlass() -> 1f - LiquidGlassSpec.GridShowThrough
+        else -> GridBackdropTintAlphaDark
+    }
     return baseTint.copy(alpha = alpha)
 }
 
