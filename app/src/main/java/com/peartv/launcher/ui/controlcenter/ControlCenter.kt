@@ -1,5 +1,6 @@
 package com.peartv.launcher.ui.controlcenter
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
@@ -84,6 +85,9 @@ private val WifiBlue = Color(0xFF3B9BFF)
 private const val DoNotDisturbSettings = "android.settings.ZEN_MODE_PRIORITY_SETTINGS"
 private const val GlobalSearch = "android.search.action.GLOBAL_SEARCH"
 
+/** Android TV Settings' screen for pairing a remote, controller or other accessory. */
+private const val AddAccessory = "com.android.tv.settings/.accessories.AddAccessoryActivity"
+
 private val TimeFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
 
 /**
@@ -130,11 +134,13 @@ fun ControlCenter(
     }
 
     // Opens a system screen and closes Control Center behind it.
-    // Tries each screen in turn: not every TV build has every one.
-    val open: (String) -> Unit = { actions ->
-        val started = actions.split('|').any { action ->
+    // Tries each screen in turn: not every TV build has every one. An entry is an
+    // action, or "package/Activity" for a screen that has no action of its own.
+    val open: (String) -> Unit = { screens ->
+        val started = screens.split('|').any { screen ->
             runCatching {
-                context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                val intent = ComponentName.unflattenFromString(screen)?.let { Intent().setComponent(it) } ?: Intent(screen)
+                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }.isSuccess
         }
         if (started) onClose() else message = "Not available on this TV"
@@ -208,7 +214,7 @@ fun ControlCenter(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     RoundButton(backdropLayer, "Controllers", Glyph.Gamepad, onFocus = { caption = it }) {
-                        open(Settings.ACTION_BLUETOOTH_SETTINGS)
+                        open(Settings.ACTION_BLUETOOTH_SETTINGS + "|" + AddAccessory + "|" + Settings.ACTION_SETTINGS)
                     }
                     RoundButton(backdropLayer, "Accessibility", Glyph.Accessibility, onFocus = { caption = it }) {
                         open(Settings.ACTION_ACCESSIBILITY_SETTINGS)

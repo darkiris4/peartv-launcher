@@ -205,7 +205,7 @@ internal fun buildSettingsPages(): Map<String, SettingsPage> {
                     add(SettingsRow.Action(
                         "Pair a New Device",
                         description = "Android's Bluetooth screen: pairing is done there",
-                    ) { openAndroid(it, Settings.ACTION_BLUETOOTH_SETTINGS) })
+                    ) { openAndroid(it, Settings.ACTION_BLUETOOTH_SETTINGS, AddAccessory, Settings.ACTION_SETTINGS) })
                 }
             }
         }
@@ -217,13 +217,13 @@ internal fun buildSettingsPages(): Map<String, SettingsPage> {
         }
 
         val homeTheater = page("remotes/home-theater", "Home Theater Control") {
-            toggle("Control TVs and Receivers", globalSetting("hdmi_control_enabled").asSwitch(),
+            toggle("Control TVs and Receivers", globalSetting("hdmi_control_enabled", default = "1").asSwitch(),
                 description = "Use HDMI-CEC so the TV and this box can control each other")
-            toggle("Turn Off Connected Devices", globalSetting("hdmi_control_auto_device_off_enabled").asSwitch(),
+            toggle("Turn Off Connected Devices", globalSetting("hdmi_control_auto_device_off_enabled", default = "1").asSwitch(),
                 description = "Turn the TV off when this box goes to sleep")
-            toggle("Turn On With This Box", globalSetting("hdmi_control_auto_wakeup_enabled").asSwitch(),
+            toggle("Turn On With This Box", globalSetting("hdmi_control_auto_wakeup_enabled", default = "1").asSwitch(),
                 description = "Turn the TV on when this box wakes up")
-            toggle("Volume Control", globalSetting("hdmi_cec_volume_control_enabled").asSwitch(),
+            toggle("Volume Control", globalSetting("hdmi_cec_volume_control_enabled", default = "1").asSwitch(),
                 description = "Use the remote's volume keys for the TV or receiver")
         }
 
@@ -425,16 +425,23 @@ internal object DynamicPickers {
     fun find(id: String): SettingsPage? = pages[id]
 }
 
-private fun openAndroid(context: Context, vararg actions: String) {
-    for (action in actions) {
+/** Opens the first of [screens] the TV has: an action, or "package/Activity" for a screen without one. */
+private fun openAndroid(context: Context, vararg screens: String) {
+    for (screen in screens) {
         try {
-            context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            val intent = ComponentName.unflattenFromString(screen)?.let { Intent().setComponent(it) } ?: Intent(screen)
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         } catch (_: ActivityNotFoundException) {
             // Try the next screen.
+        } catch (_: SecurityException) {
+            // A screen this app may not open: try the next.
         }
     }
 }
+
+/** Android TV Settings' screen for pairing a remote, controller or other accessory. */
+private const val AddAccessory = "com.android.tv.settings/.accessories.AddAccessoryActivity"
 
 private fun openUpdates(context: Context) {
     val lineage = Intent().setComponent(ComponentName("org.lineageos.updater", "org.lineageos.updater.UpdatesActivity"))
@@ -470,7 +477,7 @@ private fun pairedDevices(context: Context): List<Pair<String, Boolean>> = try {
 
 private fun connectedControllers(): List<String> = InputDevice.getDeviceIds().toList().mapNotNull { InputDevice.getDevice(it) }
     .filter { device ->
-        !device.isVirtual && (device.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
+        !device.isVirtual && !device.name.startsWith("virtual", ignoreCase = true) && (device.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
             device.sources and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK)
     }
     .map { it.name }

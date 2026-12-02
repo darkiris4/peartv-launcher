@@ -28,7 +28,12 @@ enum class SettingsTable { Secure, Global, System }
  * from ordinary apps even to read; for those the value this app last wrote is
  * remembered and shown instead, so the row still reflects the user's choice.
  */
-class AndroidSetting(private val table: SettingsTable, private val key: String) : Setting<String> {
+class AndroidSetting(
+    private val table: SettingsTable,
+    private val key: String,
+    /** What the system does while the key has never been set. */
+    private val default: String? = null,
+) : Setting<String> {
     private fun remembered(context: Context) =
         context.getSharedPreferences(MirrorFile, Context.MODE_PRIVATE)
 
@@ -36,7 +41,7 @@ class AndroidSetting(private val table: SettingsTable, private val key: String) 
 
     override fun read(context: Context): String? {
         val resolver = context.contentResolver
-        return try {
+        val stored = try {
             when (table) {
                 SettingsTable.Secure -> Settings.Secure.getString(resolver, key)
                 SettingsTable.Global -> Settings.Global.getString(resolver, key)
@@ -45,6 +50,7 @@ class AndroidSetting(private val table: SettingsTable, private val key: String) 
         } catch (_: SecurityException) {
             remembered(context).getString(mirrorKey, null)
         }
+        return stored ?: default
     }
 
     override fun write(context: Context, value: String): Boolean {
@@ -69,9 +75,9 @@ class AndroidSetting(private val table: SettingsTable, private val key: String) 
     }
 }
 
-fun secureSetting(key: String): Setting<String> = AndroidSetting(SettingsTable.Secure, key)
-fun globalSetting(key: String): Setting<String> = AndroidSetting(SettingsTable.Global, key)
-fun systemSetting(key: String): Setting<String> = AndroidSetting(SettingsTable.System, key)
+fun secureSetting(key: String, default: String? = null): Setting<String> = AndroidSetting(SettingsTable.Secure, key, default)
+fun globalSetting(key: String, default: String? = null): Setting<String> = AndroidSetting(SettingsTable.Global, key, default)
+fun systemSetting(key: String, default: String? = null): Setting<String> = AndroidSetting(SettingsTable.System, key, default)
 
 /** A text setting seen as a switch: [on] and [off] are the stored texts. */
 fun Setting<String>.asSwitch(on: String = "1", off: String = "0"): Setting<Boolean> = object : Setting<Boolean> {

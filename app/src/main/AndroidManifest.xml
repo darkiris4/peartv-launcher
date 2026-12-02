@@ -76,6 +76,7 @@
              deliberately NOT excluded from recents. -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="fontScale|fontWeightAdjustment"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="landscape"
