@@ -23,20 +23,33 @@ fun hasSecureSettingsAccess(context: Context): Boolean =
 /** The three tables of Android's settings provider. */
 enum class SettingsTable { Secure, Global, System }
 
-/** A raw value in one of the settings tables, as text. */
+/**
+ * A raw value in one of the settings tables, as text. Android keeps some keys
+ * from ordinary apps even to read; for those the value this app last wrote is
+ * remembered and shown instead, so the row still reflects the user's choice.
+ */
 class AndroidSetting(private val table: SettingsTable, private val key: String) : Setting<String> {
+    private fun remembered(context: Context) =
+        context.getSharedPreferences(MirrorFile, Context.MODE_PRIVATE)
+
+    private val mirrorKey get() = "$table.$key"
+
     override fun read(context: Context): String? {
         val resolver = context.contentResolver
-        return when (table) {
-            SettingsTable.Secure -> Settings.Secure.getString(resolver, key)
-            SettingsTable.Global -> Settings.Global.getString(resolver, key)
-            SettingsTable.System -> Settings.System.getString(resolver, key)
+        return try {
+            when (table) {
+                SettingsTable.Secure -> Settings.Secure.getString(resolver, key)
+                SettingsTable.Global -> Settings.Global.getString(resolver, key)
+                SettingsTable.System -> Settings.System.getString(resolver, key)
+            }
+        } catch (_: SecurityException) {
+            remembered(context).getString(mirrorKey, null)
         }
     }
 
     override fun write(context: Context, value: String): Boolean {
         val resolver = context.contentResolver
-        return try {
+        val written = try {
             when (table) {
                 SettingsTable.Secure -> Settings.Secure.putString(resolver, key, value)
                 SettingsTable.Global -> Settings.Global.putString(resolver, key, value)
@@ -45,9 +58,15 @@ class AndroidSetting(private val table: SettingsTable, private val key: String) 
         } catch (_: SecurityException) {
             false
         }
+        if (written) remembered(context).edit().putString(mirrorKey, value).apply()
+        return written
     }
 
     override fun canWrite(context: Context): Boolean = hasSecureSettingsAccess(context)
+
+    private companion object {
+        const val MirrorFile = "settings_values"
+    }
 }
 
 fun secureSetting(key: String): Setting<String> = AndroidSetting(SettingsTable.Secure, key)
