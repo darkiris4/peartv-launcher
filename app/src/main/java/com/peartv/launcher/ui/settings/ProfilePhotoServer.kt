@@ -136,16 +136,20 @@ internal class ProfilePhotoServer(private val onPhoto: (ByteArray) -> Boolean) {
 h1{font-size:24px;margin:0 0 8px}p{color:#aaa;margin:0 0 28px}
 label,button{display:block;box-sizing:border-box;width:100%;max-width:340px;margin:12px auto;padding:16px;border-radius:14px;border:0;font:inherit}
 label{background:#2b2b2e;color:#fff}button{background:#fff;color:#111;font-weight:600}button:disabled{opacity:.4}
-input{display:none}img{width:200px;height:200px;object-fit:cover;border-radius:50%;margin:16px auto;display:none}#s{min-height:24px}</style></head>
-<body><h1>Profile photo</h1><p>Choose a photo to send to your TV.</p>
+input{display:none}img{width:200px;height:200px;object-fit:cover;border-radius:50%;margin:16px auto;display:none}#s{min-height:24px;color:#ff9f0a}
+#d{display:none;padding-top:72px}#d .t{width:84px;height:84px;border-radius:50%;background:#30d158;margin:0 auto 24px;position:relative}
+#d .t:after{content:"";position:absolute;left:30px;top:16px;width:20px;height:38px;border:solid #111;border-width:0 7px 7px 0;transform:rotate(45deg)}
+#d h1{font-size:28px}#d p{margin:0}</style></head>
+<body><div id="u"><h1>Profile photo</h1><p>Choose a photo to send to your TV.</p>
 <label>Choose a photo<input id="f" type="file" accept="image/*"></label><img id="v" alt="">
-<button id="b" disabled>Send to TV</button><div id="s"></div>
+<button id="b" disabled>Send to TV</button><div id="s"></div></div>
+<div id="d"><div class="t"></div><h1>Photo sent</h1><p>Finish on your TV. You can close this page.</p></div>
 <script>
 var f=document.getElementById('f'),b=document.getElementById('b'),s=document.getElementById('s'),v=document.getElementById('v'),im=null;
 f.onchange=function(){var u=URL.createObjectURL(f.files[0]);var i=new Image();i.onload=function(){im=i;v.src=u;v.style.display='block';b.disabled=false;s.textContent=''};i.src=u};
 b.onclick=function(){b.disabled=true;s.textContent='Sending...';var m=1600,k=Math.min(1,m/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
 c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-c.toBlob(function(x){fetch(location.pathname+'/photo',{method:'POST',body:x}).then(function(r){s.textContent=r.ok?'Sent. Look at your TV.':'Could not send.';b.disabled=!r.ok}).catch(function(){s.textContent='Could not send.';b.disabled=false})},'image/jpeg',.9)};
+c.toBlob(function(x){fetch(location.pathname+'/photo',{method:'POST',body:x}).then(function(r){if(r.ok){document.getElementById('u').style.display='none';document.getElementById('d').style.display='block'}else{s.textContent='Could not send.';b.disabled=false}}).catch(function(){s.textContent='Could not send.';b.disabled=false})},'image/jpeg',.9)};
 </script></body></html>"""
     }
 }
