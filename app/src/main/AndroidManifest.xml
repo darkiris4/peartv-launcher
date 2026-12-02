@@ -89,19 +89,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Control Center: Sleep and the sleep timer lock the screen through a
-             device admin that holds the lock-screen policy and nothing else. -->
-        <receiver
-            android:name=".ui.controlcenter.SleepAdminReceiver"
-            android:exported="true"
-            android:permission="android.permission.BIND_DEVICE_ADMIN">
-            <meta-data
-                android:name="android.app.device_admin"
-                android:resource="@xml/sleep_admin" />
-            <intent-filter>
-                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
-            </intent-filter>
-        </receiver>
+        <!-- Control Center's sleep timer. -->
         <receiver
             android:name=".ui.controlcenter.SleepTimerReceiver"
             android:exported="false" />

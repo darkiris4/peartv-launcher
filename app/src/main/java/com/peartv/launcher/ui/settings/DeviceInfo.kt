@@ -3,6 +3,7 @@ package com.peartv.launcher.ui.settings
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.net.ConnectivityManager
+import android.net.LinkProperties
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Environment
@@ -47,6 +48,25 @@ object DeviceInfo {
         val properties = manager.getLinkProperties(manager.activeNetwork) ?: return null
         return properties.linkAddresses.map { it.address }.filterIsInstance<Inet4Address>().firstOrNull()?.hostAddress
     }
+
+    private fun linkProperties(context: Context): LinkProperties? {
+        val manager = context.getSystemService(ConnectivityManager::class.java)
+        return manager.getLinkProperties(manager.activeNetwork)
+    }
+
+    /** The gateway the TV reaches the rest of the network through. */
+    fun router(context: Context): String? = linkProperties(context)?.routes
+        ?.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway?.hostAddress
+
+    fun subnetMask(context: Context): String? {
+        val prefix = linkProperties(context)?.linkAddresses?.firstOrNull { it.address is Inet4Address }?.prefixLength
+            ?: return null
+        val mask = if (prefix == 0) 0 else -1 shl (32 - prefix)
+        return (24 downTo 0 step 8).joinToString(".") { ((mask ushr it) and 0xFF).toString() }
+    }
+
+    fun dnsServers(context: Context): String? = linkProperties(context)?.dnsServers
+        ?.filterIsInstance<Inet4Address>()?.mapNotNull { it.hostAddress }?.takeIf { it.isNotEmpty() }?.joinToString(", ")
 
     fun storageUsed(context: Context): String {
         val stat = StatFs(Environment.getDataDirectory().path)

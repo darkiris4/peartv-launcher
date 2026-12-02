@@ -63,6 +63,9 @@ class AndroidSetting(
             }
         } catch (_: SecurityException) {
             false
+        } catch (_: IllegalArgumentException) {
+            // Android refuses some keys to any app; that row simply does not change.
+            false
         }
         if (written) remembered(context).edit().putString(mirrorKey, value).apply()
         return written

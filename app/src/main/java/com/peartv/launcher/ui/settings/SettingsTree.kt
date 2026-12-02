@@ -57,6 +57,13 @@ sealed interface SettingsRow {
         val run: (Context) -> Unit,
     ) : SettingsRow
 
+    /** Opens a full-screen [content] over Settings; it calls its argument to close. */
+    data class Screen(
+        val title: String,
+        val description: String? = null,
+        val content: @Composable (close: () -> Unit) -> Unit,
+    ) : SettingsRow
+
     /** One choice on a picker page. */
     data class Option(
         val title: String,
@@ -188,6 +195,7 @@ fun SettingsPageContent(
     val context = LocalContext.current
     var changes by remember { mutableIntStateOf(0) }
     var asking by remember { mutableStateOf<SettingsRow.Action?>(null) }
+    var showing by remember { mutableStateOf<SettingsRow.Screen?>(null) }
     // New facts from the system add-on arrive after the page is shown.
     val addOnRevision = SystemBridge.revision
     LaunchedEffect(page) { SystemBridge.refresh(context) }
@@ -268,6 +276,12 @@ fun SettingsPageContent(
                     description = row.description,
                     enabled = row.enabled(context),
                 )
+                is SettingsRow.Screen -> SettingsActionRow(
+                    text = row.title,
+                    onClick = { showing = row },
+                    modifier = focus,
+                    description = row.description,
+                )
                 is SettingsRow.Option -> SettingsSelectionRow(
                     text = row.title,
                     selected = row.selected(context),
@@ -282,6 +296,7 @@ fun SettingsPageContent(
                 )
             }
         }
+        showing?.let { screen -> screen.content { showing = null } }
         asking?.let { action ->
             SettingsConfirmPrompt(
                 title = action.title,
@@ -310,6 +325,7 @@ private fun SettingsRow.isFocusable(context: Context): Boolean = when (this) {
     is SettingsRow.Go -> true
     is SettingsRow.Toggle -> setting.canWrite(context)
     is SettingsRow.Action -> enabled(context)
+    is SettingsRow.Screen -> true
     is SettingsRow.Option -> enabled(context)
     else -> false
 }

@@ -2,28 +2,24 @@ package com.peartv.launcher.ui.controlcenter
 
 import android.app.AlarmManager
 import android.app.PendingIntent
-import android.app.admin.DeviceAdminReceiver
-import android.app.admin.DevicePolicyManager
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import com.peartv.launcher.ui.settings.SystemBridge
 
-/** The device-admin component that lets the launcher lock the screen; it holds no other policy. */
-class SleepAdminReceiver : DeviceAdminReceiver()
-
-/** Locks the screen when the sleep timer set from Control Center runs out. */
+/** Puts the television to sleep when the sleep timer set from Control Center runs out. */
 class SleepTimerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         SleepControls.clearTimer(context)
-        SleepControls.lockScreen(context)
+        SleepControls.sleepNow(context)
     }
 }
 
 /**
- * Puts the television to sleep through a device admin limited to locking the
- * screen, now or after a timer. Without the admin active, [lockScreen] does
- * nothing and returns false.
+ * Puts the television to sleep, now or after a timer. The sleeping itself is
+ * done by the PearTV System add-on, which can lock the screen on this TV
+ * where a device admin is not available; without it, [sleepNow] does nothing
+ * and returns false.
  */
 object SleepControls {
     private const val PrefsName = "control_center"
@@ -32,23 +28,11 @@ object SleepControls {
     /** The timer lengths Control Center cycles through, in minutes; 0 is off. */
     val TimerMinutes = listOf(0, 15, 30, 60, 120)
 
-    fun adminComponent(context: Context) = ComponentName(context, SleepAdminReceiver::class.java)
+    fun available(context: Context): Boolean = SystemBridge.isInstalled(context)
 
-    fun isAdmin(context: Context): Boolean =
-        context.getSystemService(DevicePolicyManager::class.java).isAdminActive(adminComponent(context))
-
-    /** The system screen that activates the admin; many TVs do not have it, so callers handle failure. */
-    fun adminRequest(context: Context): Intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
-        .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent(context))
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-
-    /** The adb command that activates the admin where the system screen is missing. */
-    fun adminCommand(context: Context): String =
-        "adb shell dpm set-active-admin ${adminComponent(context).flattenToShortString()}"
-
-    fun lockScreen(context: Context): Boolean {
-        if (!isAdmin(context)) return false
-        context.getSystemService(DevicePolicyManager::class.java).lockNow()
+    fun sleepNow(context: Context): Boolean {
+        if (!available(context)) return false
+        SystemBridge.sleep(context)
         return true
     }
 

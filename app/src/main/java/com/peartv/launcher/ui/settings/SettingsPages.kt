@@ -162,6 +162,17 @@ internal fun buildSettingsPages(): Map<String, SettingsPage> {
             )
             heading("Subtitles")
             go("Subtitles and Captioning", captioning)
+            heading("Calibration")
+            rows += SettingsRow.Screen("Color Bars", "Test pattern for setting the TV's colour and contrast") { close -> ColorBars(close) }
+            action(
+                "Reset Video and Audio Settings",
+                description = "Return frame rate matching, surround sound and HDR to the system's defaults",
+                confirmation = "Frame rate matching, surround sound and the HDR choices go back to the system's defaults.",
+            ) {
+                secureSetting("match_content_frame_rate").write(it, "0")
+                globalSetting("encoded_surround_output").write(it, "0")
+                globalSetting("user_disabled_hdr_formats").write(it, "")
+            }
         }
 
         val screenSaver = screenSaverPages()
@@ -169,6 +180,7 @@ internal fun buildSettingsPages(): Map<String, SettingsPage> {
         val accessibility = dynamic("accessibility", "Accessibility") { context ->
             buildList {
                 add(SettingsRow.Heading("Vision"))
+                add(SettingsRow.Go("Reduce Motion and Transparency", SettingsRoute.Appearance))
                 add(optionsGo("accessibility/text-size", "Text Size", systemSetting("font_scale"),
                     listOf("Small" to "0.85", "Default" to "1.0", "Large" to "1.15", "Larger" to "1.3", "Largest" to "1.5"),
                     fallback = "1.0"))
@@ -185,7 +197,6 @@ internal fun buildSettingsPages(): Map<String, SettingsPage> {
                 }
                 add(SettingsRow.Heading("Hearing"))
                 add(SettingsRow.Go("Subtitles and Captioning", captioning))
-                add(SettingsRow.Toggle("Mono Audio", systemSetting("master_mono").asSwitch()))
             }
         }
 
@@ -249,6 +260,11 @@ internal fun buildSettingsPages(): Map<String, SettingsPage> {
         val network = page("network", "Network") {
             info("Connection") { DeviceInfo.connectionType(it) }
             info("IP Address") { DeviceInfo.ipAddress(it) }
+            info("Subnet Mask") { DeviceInfo.subnetMask(it) }
+            info("Router") { DeviceInfo.router(it) }
+            info("DNS") { DeviceInfo.dnsServers(it) }
+            info("Ethernet Address") { SystemBridge.identifiers?.ethernetAddress }
+            info("Wi-Fi Address") { SystemBridge.identifiers?.wifiAddress }
             action(
                 "Wi-Fi Networks",
                 description = "Android's own network list: joining a network is done there",

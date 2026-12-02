@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -118,10 +119,11 @@ fun ControlCenter(
             delay(15_000L)
         }
     }
-    val remaining by produceState(SleepControls.remainingMinutes(context)) {
+    var remaining by remember { mutableIntStateOf(SleepControls.remainingMinutes(context)) }
+    LaunchedEffect(Unit) {
         while (true) {
-            value = SleepControls.remainingMinutes(context)
             delay(15_000L)
+            remaining = SleepControls.remainingMinutes(context)
         }
     }
     var message by remember { mutableStateOf<String?>(null) }
@@ -175,11 +177,7 @@ fun ControlCenter(
                         Modifier.width(ColumnWidth).height(SquareHeight).focusRequester(first),
                         corner = TileCorner, square = true,
                     ) {
-                        when {
-                            SleepControls.lockScreen(context) -> onClose()
-                            runCatching { context.startActivity(SleepControls.adminRequest(context)) }.isSuccess -> onClose()
-                            else -> message = "Turn on device admin: ${SleepControls.adminCommand(context)}"
-                        }
+                        if (SleepControls.sleepNow(context)) onClose() else message = "Needs the PearTV System add-on"
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(Gap)) {
                         Tile(
@@ -206,7 +204,8 @@ fun ControlCenter(
                         Modifier.width(ColumnWidth).height(CapsuleHeight),
                     ) {
                         SleepControls.cycleTimer(context, remaining)
-                        if (!SleepControls.isAdmin(context)) message = "Needs device admin to lock the screen"
+                        remaining = SleepControls.remainingMinutes(context)
+                        if (!SleepControls.available(context)) message = "Needs the PearTV System add-on to sleep the TV"
                     }
                 }
                 Row(

@@ -29,6 +29,7 @@ object SystemBridge {
     private const val Reboot = 2
     private const val SetTimeZone = 3
     private const val Identifiers = 4
+    private const val Sleep = 5
 
     /** What the add-on gave for this TV; any may be missing. */
     class DeviceIdentifiers(
@@ -71,6 +72,8 @@ object SystemBridge {
     }
 
     fun restart(context: Context) = send(context, Reboot)
+
+    fun sleep(context: Context) = send(context, Sleep)
 
     fun setTimeZone(context: Context, id: String) =
         send(context, SetTimeZone, Bundle().apply { putString("timeZone", id) })
