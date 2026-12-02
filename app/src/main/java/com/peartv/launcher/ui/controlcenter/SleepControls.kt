@@ -25,8 +25,8 @@ object SleepControls {
     private const val PrefsName = "control_center"
     private const val TimerAtKey = "sleep_timer_at"
 
-    /** The timer lengths Control Center cycles through, in minutes; 0 is off. */
-    val TimerMinutes = listOf(0, 15, 30, 60, 120)
+    /** The timer lengths Control Center offers, in minutes, longest first. */
+    val TimerMinutes = listOf(120, 60, 30, 15)
 
     fun available(context: Context): Boolean = SystemBridge.isInstalled(context)
 
@@ -42,10 +42,9 @@ object SleepControls {
         return if (at > now) ((at - now + 59_999L) / 60_000L).toInt() else 0
     }
 
-    /** Moves the timer to the next length after the one nearest to [remaining]. */
-    fun cycleTimer(context: Context, remaining: Int) {
-        val next = TimerMinutes.firstOrNull { it > remaining } ?: 0
-        if (next == 0) clearTimer(context) else setTimer(context, next)
+    /** Starts the timer at [minutes], or turns it off at 0. */
+    fun choose(context: Context, minutes: Int) {
+        if (minutes == 0) clearTimer(context) else setTimer(context, minutes)
     }
 
     private fun setTimer(context: Context, minutes: Int) {

@@ -129,6 +129,18 @@ fun ControlCenter(
     var message by remember { mutableStateOf<String?>(null) }
     var caption by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
+    // The sleep timer's lengths replace the tiles while this is open; Back closes it first.
+    var sleepMenu by remember { mutableStateOf(false) }
+    val timerTile = remember { FocusRequester() }
+    val menuFirst = remember { FocusRequester() }
+    BackHandler(enabled = sleepMenu) {
+        sounds?.onBack()
+        sleepMenu = false
+    }
+    LaunchedEffect(sleepMenu) {
+        withFrameNanos { }
+        runCatching { if (sleepMenu) menuFirst.requestFocus() else timerTile.requestFocus() }
+    }
     LaunchedEffect(Unit) {
         // A request made before the first layout is dropped; wait one frame.
         withFrameNanos { }
@@ -171,6 +183,13 @@ fun ControlCenter(
             ) {
                 Header(now.format(TimeFormat))
                 Spacer(Modifier.height(HeaderGap - Gap))
+                if (sleepMenu) {
+                    SleepTimerMenu(backdropLayer, remaining, menuFirst) { minutes ->
+                        SleepControls.choose(context, minutes)
+                        remaining = SleepControls.remainingMinutes(context)
+                        sleepMenu = false
+                    }
+                } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
                     Tile(
                         backdropLayer, "Power Off", null, Glyph.Power,
@@ -198,14 +217,12 @@ fun ControlCenter(
                     ) { open(Settings.ACTION_SOUND_SETTINGS) }
                     Tile(
                         backdropLayer,
-                        if (remaining > 0) "Sleep timer" else "Sleep\nTimer",
+                        if (remaining > 0) "Sleep" else "Sleep\nTimer",
                         if (remaining > 0) "$remaining min" else null,
                         Glyph.Timer,
-                        Modifier.width(ColumnWidth).height(CapsuleHeight),
+                        Modifier.width(ColumnWidth).height(CapsuleHeight).focusRequester(timerTile),
                     ) {
-                        SleepControls.cycleTimer(context, remaining)
-                        remaining = SleepControls.remainingMinutes(context)
-                        if (!SleepControls.available(context)) message = "Needs the PearTV System add-on to sleep the TV"
+                        if (SleepControls.available(context)) sleepMenu = true else message = "Needs the PearTV System add-on to sleep the TV"
                     }
                 }
                 Row(
@@ -224,6 +241,7 @@ fun ControlCenter(
                     RoundButton(backdropLayer, "Search", Glyph.Search, onFocus = { caption = it }) {
                         open(GlobalSearch + "|" + Settings.ACTION_SETTINGS)
                     }
+                }
                 }
                 Text(
                     text = message ?: caption.orEmpty(),
@@ -257,6 +275,59 @@ private fun Header(time: String) {
             }
             ProfilePicture(HeaderButton)
         }
+    }
+}
+
+private val PillHeight = 44.dp
+
+/**
+ * The sleep timer's lengths as glass pills, longest first, in the place of the
+ * tiles; Off is listed only while a timer is running.
+ */
+@Composable
+private fun SleepTimerMenu(
+    layer: GraphicsLayer,
+    remaining: Int,
+    firstFocus: FocusRequester,
+    onPick: (Int) -> Unit,
+) {
+    val labels = mapOf(120 to "2 Hours", 60 to "1 Hour", 30 to "30 Minutes", 15 to "15 Minutes")
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SleepControls.TimerMinutes.forEachIndexed { index, minutes ->
+            MenuPill(
+                layer, labels.getValue(minutes),
+                if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+            ) { onPick(minutes) }
+        }
+        if (remaining > 0) MenuPill(layer, "Off", Modifier) { onPick(0) }
+    }
+}
+
+/** One row of a menu: a timer glyph and a label on a fully rounded glass pill, solid white while focused. */
+@Composable
+private fun MenuPill(layer: GraphicsLayer, text: String, modifier: Modifier, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val sounds = LocalTvSounds.current
+    val main = if (focused) FocusedText else Color.White
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(PillHeight)
+            .pane(layer, PillHeight / 2, focused)
+            .onFocusChanged {
+                if (it.isFocused && !focused) sounds?.onFocusMoved()
+                focused = it.isFocused
+            }
+            .clickable(interactionSource = null, indication = null) {
+                sounds?.onSelect()
+                onClick()
+            }
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        GlyphIcon(Glyph.Timer, main, 22.dp)
+        Text(text = text, color = main, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
