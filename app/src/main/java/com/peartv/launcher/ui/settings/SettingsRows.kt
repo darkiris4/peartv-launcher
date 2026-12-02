@@ -245,8 +245,12 @@ fun SettingsToggleRow(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     description: String? = null,
+    enabled: Boolean = true,
 ) {
-    SettingsRowShell(text = text, onClick = { onCheckedChange(!checked) }, modifier = modifier, description = description) {
+    SettingsRowShell(
+        text = text, onClick = { onCheckedChange(!checked) }, modifier = modifier,
+        description = description, enabled = enabled,
+    ) {
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
@@ -289,8 +293,9 @@ fun SettingsActionRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     description: String? = null,
+    enabled: Boolean = true,
 ) {
-    SettingsRowShell(text = text, onClick = onClick, modifier = modifier, description = description)
+    SettingsRowShell(text = text, onClick = onClick, modifier = modifier, description = description, enabled = enabled)
 }
 
 /** Non-interactive label + value — e.g. Version. Not `tvOSFocusable`: there's nothing to select, matching this row's real tvOS counterpart (informational only, never highlights). */

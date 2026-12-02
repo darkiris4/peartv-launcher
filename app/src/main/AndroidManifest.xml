@@ -31,6 +31,10 @@
          with `pm grant` or by the system companion. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
 
+    <!-- Settings > Apps: removing an installed app, and Remotes and Devices: listing paired Bluetooth devices. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
     <!-- Required on API 30+: without this, PackageManager.queryIntentActivities()
          in LauncherAppRepositoryImpl (§3.2) is silently filtered down to only
          a handful of apps Android auto-exempts (Play Store, system Settings),

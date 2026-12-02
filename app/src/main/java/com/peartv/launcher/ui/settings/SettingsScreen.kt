@@ -71,20 +71,24 @@ import kotlinx.coroutines.delay
  * persistent icon panel, single content pane, pill-row visual language — is
  * unchanged from the original rework.
  */
-enum class SettingsRoute(val title: String) {
-    Root("Settings"),
-    Appearance("Appearance"),
-    Theme("Theme"),
-    HomeScreen("Home Screen"),
-    TopShelfStyle("Top Shelf Style"),
-    ContentSources("Content Sources"),
-    MetadataProviders("Metadata Providers"),
-    TvdbConfiguration("TVDB Configuration"),
-    ArtworkSource("Artwork Source"),
-    Screensaver("Screensaver"),
-    System("System"),
-    About("About PearTV"),
-    Licenses("Open Source Licenses"),
+sealed interface SettingsRoute {
+    val title: String
+
+    data object Root : SettingsRoute { override val title = "Settings" }
+    data object Appearance : SettingsRoute { override val title = "Appearance" }
+    data object Theme : SettingsRoute { override val title = "Theme" }
+    data object HomeScreen : SettingsRoute { override val title = "Home Screen" }
+    data object TopShelfStyle : SettingsRoute { override val title = "Top Shelf Style" }
+    data object ContentSources : SettingsRoute { override val title = "Content Sources" }
+    data object MetadataProviders : SettingsRoute { override val title = "Metadata Providers" }
+    data object TvdbConfiguration : SettingsRoute { override val title = "TVDB Configuration" }
+    data object ArtworkSource : SettingsRoute { override val title = "Artwork Source" }
+    data object System : SettingsRoute { override val title = "About and Reset" }
+    data object About : SettingsRoute { override val title = "About PearTV" }
+    data object Licenses : SettingsRoute { override val title = "Open Source Licenses" }
+
+    /** A page of the data-driven tree in [SettingsTree], found by [id]. */
+    data class Page(val id: String, override val title: String) : SettingsRoute
 }
 
 @Composable
@@ -337,9 +341,17 @@ fun SettingsScreen(
                             LocalSettingsInitialFocusGraceActive provides initialFocusGraceActive,
                         ) {
                             when (targetRoute) {
-                                SettingsRoute.Root -> SettingsRootContent(
+                                SettingsRoute.Root -> SettingsPageContent(
+                                    page = SettingsTree.root,
+                                    focusedChildRoute = focusedChildRoute,
                                     onNavigate = onNavigate,
-                                    initialFocusRoute = focusedChildRoute ?: SettingsRoute.Appearance,
+                                    onBack = onBack,
+                                )
+                                is SettingsRoute.Page -> SettingsPageContent(
+                                    page = SettingsTree.find(targetRoute.id) ?: SettingsTree.root,
+                                    focusedChildRoute = focusedChildRoute,
+                                    onNavigate = onNavigate,
+                                    onBack = onBack,
                                 )
 
                             SettingsRoute.Appearance -> AppearanceSettingsContent(
@@ -390,8 +402,6 @@ fun SettingsScreen(
                                 hasAnyProviderKey = hasAnyProviderKey,
                             )
 
-                            SettingsRoute.Screensaver -> ScreensaverSettingsContent()
-
                             SettingsRoute.System -> SystemSettingsContent(
                                 onOpenAbout = { onNavigate(SettingsRoute.About) },
                                 onOpenLicenses = { onNavigate(SettingsRoute.Licenses) },
@@ -431,57 +441,6 @@ private fun SettingsIconPanel(modifier: Modifier = Modifier) {
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
-        )
-    }
-}
-
-/**
- * [SettingsRoute.Root] — the 5 top-level categories.
- *
- * [initialFocusRoute] picks which row claims [settingsInitialFocus] — user-
- * reported bug fix: this used to be hardcoded to "Appearance" (the first
- * row) regardless of how you got here, so Back from *any* sub-page always
- * landed focus back at the top of the list instead of on the row you'd
- * actually drilled in from. `SettingsScreen`'s own `focusedChildRoute` (its
- * own doc) supplies the row to focus instead; only a true cold landing on
- * Root (nothing navigated into yet) falls back to the first row.
- */
-@Composable
-private fun SettingsRootContent(
-    onNavigate: (SettingsRoute) -> Unit,
-    initialFocusRoute: SettingsRoute,
-    modifier: Modifier = Modifier,
-) {
-    val focusRequester = remember { FocusRequester() }
-
-    Column(
-        verticalArrangement = Arrangement.spacedBy(SettingsRowSpacing),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        SettingsCategoryRow(
-            text = "Appearance",
-            onClick = { onNavigate(SettingsRoute.Appearance) },
-            modifier = if (initialFocusRoute == SettingsRoute.Appearance) Modifier.settingsInitialFocus(focusRequester) else Modifier,
-        )
-        SettingsCategoryRow(
-            text = "Home Screen",
-            onClick = { onNavigate(SettingsRoute.HomeScreen) },
-            modifier = if (initialFocusRoute == SettingsRoute.HomeScreen) Modifier.settingsInitialFocus(focusRequester) else Modifier,
-        )
-        SettingsCategoryRow(
-            text = "Content Sources",
-            onClick = { onNavigate(SettingsRoute.ContentSources) },
-            modifier = if (initialFocusRoute == SettingsRoute.ContentSources) Modifier.settingsInitialFocus(focusRequester) else Modifier,
-        )
-        SettingsCategoryRow(
-            text = "Screensaver",
-            onClick = { onNavigate(SettingsRoute.Screensaver) },
-            modifier = if (initialFocusRoute == SettingsRoute.Screensaver) Modifier.settingsInitialFocus(focusRequester) else Modifier,
-        )
-        SettingsCategoryRow(
-            text = "System",
-            onClick = { onNavigate(SettingsRoute.System) },
-            modifier = if (initialFocusRoute == SettingsRoute.System) Modifier.settingsInitialFocus(focusRequester) else Modifier,
         )
     }
 }

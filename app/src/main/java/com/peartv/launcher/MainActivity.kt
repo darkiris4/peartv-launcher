@@ -495,7 +495,7 @@ private fun PearTvLauncherApp(
                 // before the original version of this handler existed, that
                 // it exited the entire launcher back to whatever was
                 // foregrounded before it.
-                val settingsBackStack = remember { mutableStateListOf(SettingsRoute.Root) }
+                val settingsBackStack = remember { mutableStateListOf<SettingsRoute>(SettingsRoute.Root) }
                 // Which sub-route each route was last navigated into from —
                 // user-reported bug fix: `SettingsScreen`'s pages used to
                 // always give their *first* row initial focus regardless of
