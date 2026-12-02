@@ -35,6 +35,9 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
+    <!-- Lets Settings use the PearTV System add-on, when installed and signed with the same key. -->
+    <uses-permission android:name="com.peartv.system.permission.BRIDGE" />
+
     <!-- Required on API 30+: without this, PackageManager.queryIntentActivities()
          in LauncherAppRepositoryImpl (§3.2) is silently filtered down to only
          a handful of apps Android auto-exempts (Play Store, system Settings),

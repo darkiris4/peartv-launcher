@@ -26,19 +26,42 @@ internal fun buildSettingsPages(): Map<String, SettingsPage> {
             info("Build") { DeviceInfo.build() }
             info("Resolution") { DeviceInfo.resolution(it) }
             info("Network") { DeviceInfo.connectionType(it) }
+            info("Serial Number") { SystemBridge.identifiers?.serial }
             info("IP Address") { DeviceInfo.ipAddress(it) }
+            info("Wi-Fi Address") { SystemBridge.identifiers?.wifiAddress }
+            info("Ethernet Address") { SystemBridge.identifiers?.ethernetAddress }
+            info("Bluetooth Address") { SystemBridge.identifiers?.bluetoothAddress }
             go("About PearTV", SettingsRoute.About)
         }
 
-        val dateAndTime = page("general/date-and-time", "Date and Time") {
-            toggle(
-                "Set Automatically",
-                allTogether(globalSetting("auto_time").asSwitch(), globalSetting("auto_time_zone").asSwitch()),
-                description = "Take the date, time and time zone from the network",
-            )
-            toggle("24-Hour Time", systemSetting("time_12_24").asSwitch(on = "24", off = "12"))
+        val timeZone = dynamic("general/time-zone", "Time Zone", closesOnPick = true) { context ->
+            val current = java.util.TimeZone.getDefault().id
+            val zones = if (TimeZones.any { it.second == current }) TimeZones else TimeZones + (current to current)
+            zones.map { (label, id) ->
+                SettingsRow.Option(
+                    title = label,
+                    selected = { id == current },
+                    enabled = { SystemBridge.reachable },
+                    pick = { SystemBridge.setTimeZone(it, id) },
+                )
+            }
         }
 
+        val dateAndTime = dynamic("general/date-and-time", "Date and Time") { context ->
+            listOf(
+                SettingsRow.Toggle(
+                    "Set Automatically",
+                    allTogether(globalSetting("auto_time").asSwitch(), globalSetting("auto_time_zone").asSwitch()),
+                    description = "Take the date, time and time zone from the network",
+                ),
+                SettingsRow.Toggle("24-Hour Time", systemSetting("time_12_24").asSwitch(on = "24", off = "12")),
+                SettingsRow.Go(
+                    "Time Zone", timeZone,
+                    value = { java.util.TimeZone.getDefault().id.substringAfterLast('/').replace('_', ' ') },
+                    description = if (SystemBridge.reachable) "Used when Set Automatically is off" else "Needs the PearTV System add-on",
+                ),
+            )
+        }
         val language = page("general/language-and-region", "Language and Region") {
             info("Language") { DeviceInfo.language() }
             info("Region") { DeviceInfo.region() }
@@ -236,11 +259,19 @@ internal fun buildSettingsPages(): Map<String, SettingsPage> {
             ) { openAndroid(it, Settings.ACTION_VPN_SETTINGS, Settings.ACTION_SETTINGS) }
         }
 
-        val system = page("system", "System") {
-            action(
-                "Software Updates",
-                description = "The updater of the system the TV runs",
-            ) { openUpdates(it) }
+        val system = dynamic("system", "System") { context ->
+            listOf(
+                SettingsRow.Action(
+                    "Software Updates",
+                    description = "The updater of the system the TV runs",
+                ) { openUpdates(it) },
+                SettingsRow.Action(
+                    "Restart",
+                    description = if (SystemBridge.reachable) "Restart the TV" else "Needs the PearTV System add-on",
+                    enabled = { SystemBridge.reachable },
+                    confirmation = "The TV restarts now. Anything playing stops.",
+                ) { SystemBridge.restart(it) },
+            )
         }
 
         page("root", "Settings") {
@@ -285,6 +316,18 @@ internal fun dynamicPage(id: String): SettingsPage? {
     }
 }
 
+/** The time zones offered, as (name, id): the main zones of the world rather than every city. */
+private val TimeZones = listOf(
+    "Hawaii" to "Pacific/Honolulu", "Alaska" to "America/Anchorage", "Pacific Time" to "America/Los_Angeles",
+    "Arizona" to "America/Phoenix", "Mountain Time" to "America/Denver", "Central Time" to "America/Chicago",
+    "Eastern Time" to "America/New_York", "Atlantic Time" to "America/Halifax", "Newfoundland" to "America/St_Johns",
+    "Mexico City" to "America/Mexico_City", "Sao Paulo" to "America/Sao_Paulo", "UTC" to "UTC",
+    "London" to "Europe/London", "Central Europe" to "Europe/Paris", "Eastern Europe" to "Europe/Athens",
+    "Moscow" to "Europe/Moscow", "Dubai" to "Asia/Dubai", "Karachi" to "Asia/Karachi", "India" to "Asia/Kolkata",
+    "Bangkok" to "Asia/Bangkok", "China" to "Asia/Shanghai", "Tokyo" to "Asia/Tokyo", "Seoul" to "Asia/Seoul",
+    "Sydney" to "Australia/Sydney", "Auckland" to "Pacific/Auckland",
+)
+
 private val StartAfterOptions = listOf(
     "2 minutes" to "120000", "5 minutes" to "300000", "10 minutes" to "600000", "15 minutes" to "900000",
     "30 minutes" to "1800000", "1 hour" to "3600000", "Never" to "2147483647",
@@ -317,7 +360,8 @@ private fun TreeBuilder.screenSaverPages(): SettingsRoute.Page {
 
     return dynamic("screensaver", "Screen Saver") { context ->
         val current = Dreams.current(context)
-        val label = Dreams.installed(context).firstOrNull { it.component == current }?.label ?: "None"
+        val label = Dreams.installed(context).firstOrNull { it.component == current }?.label
+            ?: current?.let { Dreams.labelOf(context, it) } ?: "None"
         buildList {
             add(SettingsRow.Go("Current Selection", choose, value = { label }))
             add(SettingsRow.Go("Start After", startAfter, value = startLabel))

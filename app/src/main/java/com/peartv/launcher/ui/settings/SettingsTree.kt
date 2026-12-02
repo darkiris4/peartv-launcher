@@ -13,6 +13,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +52,8 @@ sealed interface SettingsRow {
         val title: String,
         val description: String? = null,
         val enabled: (Context) -> Boolean = { true },
+        /** When set, the action asks first, with this as the question. */
+        val confirmation: String? = null,
         val run: (Context) -> Unit,
     ) : SettingsRow
 
@@ -124,9 +128,10 @@ class PageBuilder(private val tree: TreeBuilder, private val pageId: String) {
         title: String,
         description: String? = null,
         enabled: (Context) -> Boolean = { true },
+        confirmation: String? = null,
         run: (Context) -> Unit,
     ) {
-        rows += SettingsRow.Action(title, description, enabled, run)
+        rows += SettingsRow.Action(title, description, enabled, confirmation, run)
     }
 
     /** A row showing the current choice, opening a page that lists [options] as (label, stored value). */
@@ -182,6 +187,10 @@ fun SettingsPageContent(
 ) {
     val context = LocalContext.current
     var changes by remember { mutableIntStateOf(0) }
+    var asking by remember { mutableStateOf<SettingsRow.Action?>(null) }
+    // New facts from the system add-on arrive after the page is shown.
+    val addOnRevision = SystemBridge.revision
+    LaunchedEffect(page) { SystemBridge.refresh(context) }
     DisposableEffect(page) {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) { changes++ }
@@ -191,7 +200,7 @@ fun SettingsPageContent(
             .forEach { resolver.registerContentObserver(it, true, observer) }
         onDispose { resolver.unregisterContentObserver(observer) }
     }
-    val rows = remember(page, changes) { page.rows(context).filter { it !is SettingsRow.Info || it.value(context) != null } }
+    val rows = remember(page, changes, addOnRevision) { page.rows(context).filter { it !is SettingsRow.Info || it.value(context) != null } }
 
     // The row that gets focus when the page opens is decided once: later
     // changes to the rows must not pull focus back to it.
@@ -248,8 +257,12 @@ fun SettingsPageContent(
                 is SettingsRow.Action -> SettingsActionRow(
                     text = row.title,
                     onClick = {
-                        row.run(context)
-                        changes++
+                        if (row.confirmation != null) {
+                            asking = row
+                        } else {
+                            row.run(context)
+                            changes++
+                        }
                     },
                     modifier = focus,
                     description = row.description,
@@ -268,6 +281,19 @@ fun SettingsPageContent(
                     enabled = row.enabled(context),
                 )
             }
+        }
+        asking?.let { action ->
+            SettingsConfirmPrompt(
+                title = action.title,
+                message = action.confirmation.orEmpty(),
+                confirmText = action.title,
+                onConfirm = {
+                    asking = null
+                    action.run(context)
+                    changes++
+                },
+                onCancel = { asking = null },
+            )
         }
         if (locked) {
             Text(

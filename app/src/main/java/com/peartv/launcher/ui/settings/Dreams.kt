@@ -53,6 +53,11 @@ object Dreams {
         }
     }
 
+    /** The name of a screensaver service that is in use but not offered in the list, or null. */
+    fun labelOf(context: Context, component: ComponentName): String? = runCatching {
+        context.packageManager.getServiceInfo(component, 0).loadLabel(context.packageManager).toString()
+    }.getOrNull()
+
     fun isAerialViewsInstalled(context: Context): Boolean = launchIntent(context) != null
 
     /** Opens the aerial screensaver's own app, the only place its videos and sources are set. */
