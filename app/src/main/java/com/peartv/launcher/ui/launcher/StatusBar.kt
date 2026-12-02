@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.peartv.launcher.ui.controlcenter.ProfilePicture
 import androidx.tv.material3.MaterialTheme
@@ -27,7 +28,10 @@ private val TimeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm
 /** Minute-precision display doesn't need second-by-second polling. */
 private const val ClockUpdateIntervalMillis = 30_000L
 
-/** Gap between the clock text and the settings gear inside the pill. */
+/** The darkness behind the time, so it reads over white artwork as well as dark. */
+private val PillTint = Color.Black.copy(alpha = 0.35f)
+
+/** Gap between the clock text and the profile picture inside the pill. */
 private val StatusBarContentSpacing = 12.dp
 
 /**
@@ -57,7 +61,7 @@ fun StatusBar(
     Box(
         modifier = modifier
             .panelClip(shape)
-            .backdropBlur(backdropLayer, tint, cornerRadius = 20.dp),
+            .backdropBlur(backdropLayer, tint, cornerRadius = 20.dp, restingTint = PillTint),
     ) {
         Row(
             modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
@@ -67,7 +71,7 @@ fun StatusBar(
             Text(
                 text = currentTime,
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = Color.White,
             )
             ProfilePicture(32.dp)
         }
