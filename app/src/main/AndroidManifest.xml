@@ -26,6 +26,11 @@
     <!-- Control Center: the connection shown on the Wi-Fi tile. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- Lets Settings change secure and global system settings (screensaver,
+         accessibility, HDMI control). Not grantable by a user: it is given once
+         with `pm grant` or by the system companion. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+
     <!-- Required on API 30+: without this, PackageManager.queryIntentActivities()
          in LauncherAppRepositoryImpl (§3.2) is silently filtered down to only
          a handful of apps Android auto-exempts (Play Store, system Settings),
