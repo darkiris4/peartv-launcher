@@ -87,7 +87,7 @@ val CollapsedBlurRadius: Dp = 72.dp
  * no moving art to hold legibility against, so it can read as a more fully
  * frosted panel than the dock's own motion-tuned blur.
  */
-val SettingsBlurRadius: Dp = 17.5.dp
+val SettingsBlurRadius: Dp = 50.dp
 
 /**
  * Linear factor [backdropBlur] shrinks the captured region by before blurring
