@@ -18,9 +18,17 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.graphics.Color
 import androidx.tv.material3.Button
+import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+
+/** A focused button is solid white with dark text, as everywhere else in Settings. */
+private val FocusedButtonColors @Composable get() = ButtonDefaults.colors(
+    focusedContainerColor = Color.White,
+    focusedContentColor = Color(0xFF111111),
+)
 
 /** Asks before an action that cannot be undone; the safe answer takes focus. */
 @Composable
@@ -53,8 +61,10 @@ fun SettingsConfirmPrompt(
                 modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = onCancel, modifier = Modifier.focusRequester(cancelFocusRequester)) { Text("Cancel") }
-                Button(onClick = onConfirm) { Text(confirmText) }
+                Button(onClick = onCancel, colors = FocusedButtonColors, modifier = Modifier.focusRequester(cancelFocusRequester)) {
+                    Text("Cancel")
+                }
+                Button(onClick = onConfirm, colors = FocusedButtonColors) { Text(confirmText) }
             }
         }
     }
