@@ -14,6 +14,7 @@ import android.net.Uri
 import android.provider.Settings
 import android.view.Display
 import android.view.InputDevice
+import com.peartv.launcher.ui.controlcenter.Profile
 
 /** Builds the pages of Settings, in the order tvOS lists them. */
 internal fun buildSettingsPages(): Map<String, SettingsPage> {
@@ -290,8 +291,28 @@ internal fun buildSettingsPages(): Map<String, SettingsPage> {
             )
         }
 
+        val pictureColour = pickerPage(
+            "users/picture-colour", "Picture Colour", ProfileColourSetting,
+            Profile.Colours.map { it.name to it.name },
+        ) { Profile.colourName }
+        val pictureStyle = pickerPage(
+            "users/picture-style", "Picture Style", ProfileStyleSetting,
+            listOf(Profile.StyleInitial to Profile.StyleInitial, Profile.StyleSilhouette to Profile.StyleSilhouette),
+        ) { Profile.style }
+        val users = dynamic("users", "Users and Accounts") { context ->
+            Profile.load(context)
+            listOf(
+                SettingsRow.Heading("Profile"),
+                SettingsRow.Screen("Name", description = Profile.name.ifBlank { "Not set" }) { close -> ProfileNameEntry(close) },
+                SettingsRow.Go("Picture Colour", pictureColour, value = { Profile.colourName }),
+                SettingsRow.Go("Picture Style", pictureStyle, value = { Profile.style }),
+                SettingsRow.Note("The picture shows in the status bar and in Control Center."),
+            )
+        }
+
         page("root", "Settings") {
             go("General", general)
+            go("Users and Accounts", users)
             go("Video and Audio", videoAudio)
             go("Screen Saver", screenSaver)
             go("Accessibility", accessibility)

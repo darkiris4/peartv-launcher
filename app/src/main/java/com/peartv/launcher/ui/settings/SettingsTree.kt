@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.peartv.launcher.ui.controlcenter.Profile
 
 /** One row on a page of the Settings tree. */
 sealed interface SettingsRow {
@@ -197,7 +198,7 @@ fun SettingsPageContent(
     var asking by remember { mutableStateOf<SettingsRow.Action?>(null) }
     var showing by remember { mutableStateOf<SettingsRow.Screen?>(null) }
     // New facts from the system add-on arrive after the page is shown.
-    val addOnRevision = SystemBridge.revision
+    val addOnRevision = SystemBridge.revision + Profile.revision
     LaunchedEffect(page) { SystemBridge.refresh(context) }
     DisposableEffect(page) {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {

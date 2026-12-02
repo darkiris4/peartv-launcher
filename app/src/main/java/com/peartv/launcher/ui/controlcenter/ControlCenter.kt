@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -432,17 +433,29 @@ private fun connection(context: Context): String {
     }
 }
 
-/** The profile picture: a plain silhouette until the TV has a user picture to show. */
+/** The profile picture: the chosen colour with the first letter of the name, or a silhouette. */
 @Composable
 internal fun ProfilePicture(size: Dp) {
+    Profile.load(LocalContext.current)
+    val colour = Profile.colour
+    val initial = Profile.initial
     Box(
         Modifier
             .size(size)
             .clip(CircleShape)
-            .background(Brush.linearGradient(listOf(Color(0xFF7D6A55), Color(0xFF3C342C)))),
-        contentAlignment = Alignment.BottomCenter,
+            .background(Brush.linearGradient(listOf(colour.top, colour.bottom))),
+        contentAlignment = if (initial == null) Alignment.BottomCenter else Alignment.Center,
     ) {
-        Box(Modifier.padding(bottom = size * 0.08f).size(size * 0.7f, size * 0.46f).background(Color(0xFFD8C3A8), CircleShape))
-        Box(Modifier.align(Alignment.TopCenter).padding(top = size * 0.16f).size(size * 0.38f).background(Color(0xFFD8C3A8), CircleShape))
+        if (initial == null) {
+            Box(Modifier.padding(bottom = size * 0.08f).size(size * 0.7f, size * 0.46f).background(Color(0xFFD8C3A8), CircleShape))
+            Box(Modifier.align(Alignment.TopCenter).padding(top = size * 0.16f).size(size * 0.38f).background(Color(0xFFD8C3A8), CircleShape))
+        } else {
+            Text(
+                text = initial,
+                color = Color.White,
+                fontSize = with(LocalDensity.current) { (size * 0.48f).toSp() },
+                fontWeight = FontWeight.Medium,
+            )
+        }
     }
 }
