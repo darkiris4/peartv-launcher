@@ -25,6 +25,7 @@
 
     <!-- Control Center: the connection shown on the Wi-Fi tile. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
     <!-- Lets Settings change secure and global system settings (screensaver,
          accessibility, HDMI control). Not grantable by a user: it is given once

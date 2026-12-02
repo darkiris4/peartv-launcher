@@ -50,8 +50,9 @@ object SleepControls {
     private fun setTimer(context: Context, minutes: Int) {
         val at = System.currentTimeMillis() + minutes * 60_000L
         prefs(context).edit().putLong(TimerAtKey, at).apply()
+        // Exact, so the TV sleeps when the chosen time is up rather than minutes later.
         context.getSystemService(AlarmManager::class.java)
-            .setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, timerIntent(context))
+            .setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, timerIntent(context))
     }
 
     fun clearTimer(context: Context) {
