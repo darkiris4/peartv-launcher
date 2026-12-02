@@ -49,15 +49,6 @@ internal val ProfileColourSetting = object : Setting<String> {
     }
 }
 
-/** The picture style (initial or silhouette) as a Settings value. */
-internal val ProfileStyleSetting = object : Setting<String> {
-    override fun read(context: Context): String? = Profile.apply { load(context) }.style
-    override fun write(context: Context, value: String): Boolean {
-        Profile.chooseStyle(context, value)
-        return true
-    }
-}
-
 /** A focused button is solid white with dark text, as everywhere else in Settings. */
 private val EntryButtonColors @Composable get() = ButtonDefaults.colors(
     focusedContainerColor = Color.White,

@@ -1,6 +1,11 @@
 package com.peartv.launcher.ui.controlcenter
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import java.io.File
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -17,6 +22,8 @@ class ProfileColour(val name: String, val top: Color, val bottom: Color)
 object Profile {
     const val StyleInitial = "Initial"
     const val StyleSilhouette = "Silhouette"
+    const val StylePhoto = "Photo"
+    const val PhotoSize = 512
     const val MaxNameLength = 24
 
     val Colours = listOf(
@@ -35,12 +42,19 @@ object Profile {
     private const val NameKey = "name"
     private const val ColourKey = "colour"
     private const val StyleKey = "style"
+    private const val CropXKey = "cropX"
+    private const val CropYKey = "cropY"
+    private const val CropZoomKey = "cropZoom"
 
     var name by mutableStateOf("")
         private set
     var colourName by mutableStateOf(Colours.first().name)
         private set
     var style by mutableStateOf(StyleInitial)
+        private set
+
+    /** The cropped photo shown as the picture, when one has been added. */
+    var photo by mutableStateOf<ImageBitmap?>(null)
         private set
 
     private var loaded = false
@@ -60,8 +74,44 @@ object Profile {
         name = prefs.getString(NameKey, "").orEmpty()
         colourName = prefs.getString(ColourKey, null) ?: Colours.first().name
         style = prefs.getString(StyleKey, null) ?: StyleInitial
+        photo = photoFile(context).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }
         loaded = true
     }
+
+    /** Where the photo as sent is kept, so it can be cropped again later. */
+    fun sourceFile(context: Context) = File(context.filesDir, "profile_source.jpg")
+
+    private fun photoFile(context: Context) = File(context.filesDir, "profile_photo.jpg")
+
+    /** Where the crop circle was last placed, as fractions of the photo: centre across, centre down and zoom. */
+    fun savedCrop(context: Context): Triple<Float, Float, Float> {
+        val prefs = prefs(context)
+        return Triple(prefs.getFloat(CropXKey, 0.5f), prefs.getFloat(CropYKey, 0.5f), prefs.getFloat(CropZoomKey, 1f))
+    }
+
+    /** Uses [cropped] as the picture and remembers where the circle was, for adjusting later. */
+    fun savePhoto(context: Context, cropped: Bitmap, across: Float, down: Float, zoom: Float) {
+        load(context)
+        photoFile(context).outputStream().use { cropped.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        photo = cropped.asImageBitmap()
+        style = StylePhoto
+        prefs(context).edit()
+            .putString(StyleKey, StylePhoto)
+            .putFloat(CropXKey, across).putFloat(CropYKey, down).putFloat(CropZoomKey, zoom)
+            .apply()
+    }
+
+    /** Drops the photo and goes back to the colour with the initial. */
+    fun removePhoto(context: Context) {
+        load(context)
+        photoFile(context).delete()
+        sourceFile(context).delete()
+        photo = null
+        style = StyleInitial
+        prefs(context).edit().putString(StyleKey, StyleInitial).remove(CropXKey).remove(CropYKey).remove(CropZoomKey).apply()
+    }
+
+    fun hasSource(context: Context) = sourceFile(context).exists()
 
     fun rename(context: Context, value: String) {
         load(context)

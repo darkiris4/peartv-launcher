@@ -295,10 +295,16 @@ internal fun buildSettingsPages(): Map<String, SettingsPage> {
             "users/picture-colour", "Picture Colour", ProfileColourSetting,
             Profile.Colours.map { it.name to it.name },
         ) { Profile.colourName }
-        val pictureStyle = pickerPage(
-            "users/picture-style", "Picture Style", ProfileStyleSetting,
-            listOf(Profile.StyleInitial to Profile.StyleInitial, Profile.StyleSilhouette to Profile.StyleSilhouette),
-        ) { Profile.style }
+        val pictureStyle = dynamic("users/picture-style", "Picture Style", closesOnPick = true) { context ->
+            val styles = buildList {
+                add(Profile.StyleInitial)
+                add(Profile.StyleSilhouette)
+                if (Profile.photo != null) add(Profile.StylePhoto)
+            }
+            styles.map { style ->
+                SettingsRow.Option(title = style, selected = { Profile.style == style }) { Profile.chooseStyle(it, style) }
+            }
+        }
         val users = dynamic("users", "Users and Accounts") { context ->
             Profile.load(context)
             listOf(
@@ -306,8 +312,12 @@ internal fun buildSettingsPages(): Map<String, SettingsPage> {
                 SettingsRow.Screen("Name", description = Profile.name.ifBlank { "Not set" }) { close -> ProfileNameEntry(close) },
                 SettingsRow.Go("Picture Colour", pictureColour, value = { Profile.colourName }),
                 SettingsRow.Go("Picture Style", pictureStyle, value = { Profile.style }),
-                SettingsRow.Note("The picture shows in the status bar and in Control Center."),
-            )
+                SettingsRow.Heading("Photo"),
+                SettingsRow.Screen("Choose Photo", description = "Send one from your phone") { close -> ProfilePhotoFlow(adjustOnly = false, close) },
+            ) + (if (Profile.hasSource(context)) listOf(
+                SettingsRow.Screen("Adjust Photo", description = "Move or resize the circle") { close -> ProfilePhotoFlow(adjustOnly = true, close) },
+                SettingsRow.Action("Remove Photo", confirmation = "The picture goes back to a colour with your initial.") { Profile.removePhoto(it) },
+            ) else emptyList()) + SettingsRow.Note("The picture shows in the status bar and in Control Center.")
         }
 
         page("root", "Settings") {

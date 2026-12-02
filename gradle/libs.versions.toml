@@ -10,6 +10,7 @@ coilCompose = "2.7.0"
 kotlinxCoroutines = "1.9.0"
 datastore = "1.1.1"
 okhttp = "4.12.0"
+zxing = "3.5.3"
 media3 = "1.9.4"
 palette = "1.0.0"
 coreSplashscreen = "1.0.1"
@@ -32,6 +33,7 @@ androidx-tv-material = { group = "androidx.tv", name = "tv-material", version.re
 
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coilCompose" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 androidx-palette = { group = "androidx.palette", name = "palette", version.ref = "palette" }

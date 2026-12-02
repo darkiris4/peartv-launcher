@@ -147,6 +147,9 @@ dependencies {
     // 1), which doesn't need a full Retrofit layer for one GET endpoint.
     implementation(libs.okhttp)
 
+    // Draws the QR code that sends a profile photo from a phone.
+    implementation(libs.zxing.core)
+
     implementation(libs.kotlinx.coroutines.android)
 
     // Settings persistence (theme choice, TMDB API key) — PRODUCT_SPEC.md §4's
