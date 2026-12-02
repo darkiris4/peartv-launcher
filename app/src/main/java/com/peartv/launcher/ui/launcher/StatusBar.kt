@@ -13,26 +13,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
-import com.peartv.launcher.ui.controlcenter.Glyph
-import com.peartv.launcher.ui.controlcenter.GlyphIcon
 import com.peartv.launcher.ui.controlcenter.ProfilePicture
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedIconButton
-import androidx.tv.material3.OutlinedIconButtonDefaults
 import androidx.tv.material3.Text
-import com.peartv.tvkit.focus.directionFromKey
-import com.peartv.tvkit.sound.LocalTvSounds
 import kotlinx.coroutines.delay
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -51,19 +36,13 @@ private val StatusBarContentSpacing = 12.dp
  * content behind it ([backdropLayer], recorded by [BackdropCapture]) plus one
  * fixed [glassTint] and [LiquidGlassTopHighlight]'s specular top edge.
  *
- * Also hosts the settings entry point. [settingsFocusRequester] makes the
- * gear a real D-pad destination (user-directed: Up from the dock, through
- * `ContentCarousel` or directly, should reach Settings) — attached to the
- * gear's own `OutlinedIconButton`, whose built-in TV-material click handling
- * fires [onSettingsClick] on Center/Enter once it's focusable.
+ * Shows the time and the profile picture and nothing to select: Control
+ * Center opens from the remote (a hold of Home), not from here.
  */
 @Composable
 fun StatusBar(
-    onSettingsClick: () -> Unit,
     backdropLayer: GraphicsLayer,
-    settingsFocusRequester: FocusRequester,
     modifier: Modifier = Modifier,
-    onFocusChange: (Boolean) -> Unit = {},
 ) {
     var currentTime by remember { mutableStateOf(LocalTime.now().format(TimeFormatter)) }
     LaunchedEffect(Unit) {
@@ -81,8 +60,7 @@ fun StatusBar(
             .backdropBlur(backdropLayer, tint, cornerRadius = 20.dp),
     ) {
         Row(
-            modifier = Modifier
-                .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+            modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(StatusBarContentSpacing),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -91,35 +69,6 @@ fun StatusBar(
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground,
             )
-            var isGearFocused by remember { mutableStateOf(false) }
-            val sounds = LocalTvSounds.current
-            // OutlinedIconButton, not IconButton — user-directed: a ring/outline
-            // selector around the button, not a solid filled circle. The button's
-            // own default focused state fills the container solid (same color as
-            // its own focused border, so the ring became invisible) — forced
-            // transparent here so only the border ring shows.
-            OutlinedIconButton(
-                onClick = {
-                    sounds?.onSelect()
-                    onSettingsClick()
-                },
-                colors = OutlinedIconButtonDefaults.colors(focusedContainerColor = Color.Transparent),
-                modifier = Modifier
-                    .focusRequester(settingsFocusRequester)
-                    .onPreviewKeyEvent { event ->
-                        if (event.type == KeyEventType.KeyDown && directionFromKey(event.key) != null) {
-                            sounds?.onDirectionKey(repeated = event.nativeKeyEvent.repeatCount > 0)
-                        }
-                        false
-                    }
-                    .onFocusChanged {
-                        if (it.isFocused) sounds?.onFocusMoved()
-                        isGearFocused = it.isFocused
-                        onFocusChange(it.isFocused)
-                    },
-            ) {
-                GlyphIcon(Glyph.Toggles, MaterialTheme.colorScheme.onBackground, 22.dp)
-            }
             ProfilePicture(32.dp)
         }
         if (!isLiquidGlass()) LiquidGlassTopHighlight()

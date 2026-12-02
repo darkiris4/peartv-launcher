@@ -78,6 +78,7 @@ import com.peartv.launcher.ui.settings.SettingsViewModel
 import com.peartv.launcher.ui.settings.SettingsViewModelFactory
 import com.peartv.launcher.ui.theme.PearTvLauncherTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -131,6 +132,7 @@ class MainActivity : ComponentActivity() {
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.action == ActionOpenControlCenter) controlCenterRequests.value++
         val isHome = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)
         if (isHome && !coveredSinceResume) {
             launcherViewModel?.requestHome()
@@ -138,6 +140,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (intent?.action == ActionOpenControlCenter) controlCenterRequests.value++
         // First statement, before anything else — installSplashScreen()
         // captures whatever theme is active on the activity *right now*
         // (Theme.PearTvLauncher.Starting, from the manifest, since nothing
@@ -405,7 +408,8 @@ private fun PearTvLauncherApp(
                 // should reach the settings gear. Hoisted here for the same
                 // reason `dockBackdrop` is — `StatusBar` and the launcher
                 // content are siblings, not parent/child.
-                val settingsFocusRequester = remember { FocusRequester() }
+                // Nothing above the dock is selectable any more, so Up from the top row stays where it is.
+                val settingsFocusRequester = FocusRequester.Default
                 // User-directed: the status pill (clock + settings gear)
                 // should collapse away with the hero too, not sit as a
                 // permanently-static overlay regardless of hero state.
@@ -421,8 +425,10 @@ private fun PearTvLauncherApp(
                 val dockPackageNames = remember(dockItems) { dockItems.map { it.id }.toSet() }
                 val isTopShelfFocused = focusedItemId == null || focusedItemId in dockPackageNames
                 var isTopShelfIdle by remember { mutableStateOf(false) }
-                var isGearFocused by remember { mutableStateOf(false) }
                 var controlCenterOpen by remember { mutableStateOf(false) }
+                // The system add-on asks for Control Center when Home is held.
+                val controlCenterAsked by controlCenterRequests.collectAsStateWithLifecycle()
+                LaunchedEffect(controlCenterAsked) { if (controlCenterAsked > 0) controlCenterOpen = true }
                 val openFolder by launcherViewModel.openFolder.collectAsStateWithLifecycle()
                 val statusBarAlpha by animateFloatAsState(
                     targetValue = if (isTopShelfFocused && !isTopShelfIdle && openFolder == null && !controlCenterOpen) 1f else 0f,
@@ -453,13 +459,10 @@ private fun PearTvLauncherApp(
                         // which holds a button for Android's system settings.
                         onOpenAppSettings = openAppSettings,
                         onIdleChange = { isTopShelfIdle = it },
-                        idleAllowed = !isGearFocused,
+                        idleAllowed = true,
                     )
                     StatusBar(
-                        onSettingsClick = { controlCenterOpen = true },
                         backdropLayer = backdropLayer,
-                        settingsFocusRequester = settingsFocusRequester,
-                        onFocusChange = { isGearFocused = it },
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(24.dp)
@@ -592,3 +595,9 @@ private fun LauncherRoute(
         idleAllowed = idleAllowed,
     )
 }
+
+/** Sent by the PearTV System add-on when Home is held: show Control Center. */
+private const val ActionOpenControlCenter = "com.peartv.launcher.action.OPEN_CONTROL_CENTER"
+
+/** Counts the requests to open Control Center that arrived as intents; the screen watches it. */
+private val controlCenterRequests = MutableStateFlow(0)
