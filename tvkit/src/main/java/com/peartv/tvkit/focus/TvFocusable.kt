@@ -96,7 +96,7 @@ private const val FocusHighlightAlpha = 0.5f
 private val FocusHighlightStrokeWidth = 1.5.dp
 
 /**
- * How far an *unfocused* focusable dims while a sibling holds focus —
+ * How far an *unfocused* focusable steps back while a sibling holds focus —
  * tvOS's own home-screen behavior (the focused icon reads brighter because
  * everything around it steps back, not just because it grew). Kept gentle:
  * on a 10-foot display a heavier value reads as the whole grid going dark
@@ -104,6 +104,9 @@ private val FocusHighlightStrokeWidth = 1.5.dp
  * reduced motion.
  */
 private const val UnfocusedDimAlpha = 0.72f
+
+/** How much of that step back is shown, as black over the tile: 0.6 of the 28% step is about 17% darker. */
+private const val UnfocusedDarkening = 0.6f
 
 // Public: per-tile focus labels and other focus-linked fades reuse these
 // durations rather than introducing constants that could drift out of step.
@@ -401,12 +404,18 @@ fun Modifier.tvOSFocusable(
             rotationX = tiltX.value
             rotationY = tiltY.value
             cameraDistance = 8f * density
-            alpha = contentDim.value
             this.shape = shape
             clip = true
             shadowElevation = elevation.value * MaxShadowElevationPx * shadowScale
             spotShadowColor = FocusShadowColor
             ambientShadowColor = FocusShadowColor
+        }
+        // Stepping back is a darkening, not a fade: a faded tile lets what is
+        // behind it show through, which reads as a see-through tile.
+        .drawWithContent {
+            drawContent()
+            val dim = 1f - contentDim.value
+            if (dim > 0f) drawRect(Color.Black, alpha = dim * UnfocusedDarkening)
         }
         // The bevel's other half (see [FocusHighlightColor]'s own doc) — a
         // thin bright rim along the tile's own top-left edge, diagonally
