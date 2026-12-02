@@ -15,7 +15,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.peartv.launcher.ui.controlcenter.ProfilePicture
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -29,10 +31,13 @@ private val TimeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm
 private const val ClockUpdateIntervalMillis = 30_000L
 
 /** The darkness behind the time, so it reads over white artwork as well as dark. */
-private val PillTint = Color.Black.copy(alpha = 0.35f)
+private val PillTint = Color.Black.copy(alpha = 0.15f)
 
 /** Gap between the clock text and the profile picture inside the pill. */
 private val StatusBarContentSpacing = 12.dp
+
+/** Large enough that the pill is fully rounded at its height. */
+private val PillCorner = 30.dp
 
 /**
  * PRODUCT_SPEC.md §3.1.1's clock pill (top-right corner) — same Liquid-Glass
@@ -56,21 +61,22 @@ fun StatusBar(
         }
     }
 
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(PillCorner)
     val tint = glassTint()
     Box(
         modifier = modifier
             .panelClip(shape)
-            .backdropBlur(backdropLayer, tint, cornerRadius = 20.dp, restingTint = PillTint),
+            .backdropBlur(backdropLayer, tint, cornerRadius = PillCorner, restingTint = PillTint),
     ) {
         Row(
-            modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = 10.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(StatusBarContentSpacing),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = currentTime,
-                style = MaterialTheme.typography.bodyLarge,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Normal,
                 color = Color.White,
             )
             ProfilePicture(32.dp)
