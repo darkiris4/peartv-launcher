@@ -425,7 +425,7 @@ private fun PearTvLauncherApp(
                 var controlCenterOpen by remember { mutableStateOf(false) }
                 val openFolder by launcherViewModel.openFolder.collectAsStateWithLifecycle()
                 val statusBarAlpha by animateFloatAsState(
-                    targetValue = if (isTopShelfFocused && !isTopShelfIdle && openFolder == null) 1f else 0f,
+                    targetValue = if (isTopShelfFocused && !isTopShelfIdle && openFolder == null && !controlCenterOpen) 1f else 0f,
                     animationSpec = if (reduceMotion) snap() else TvSprings.TopShelfExpansion,
                     label = "statusBarCollapse",
                 )
@@ -449,7 +449,7 @@ private fun PearTvLauncherApp(
                         backdropLayer = backdropLayer,
                         settingsFocusRequester = settingsFocusRequester,
                         // The dedicated Settings tile opens PearTV's own
-                        // settings; the status-pill gear opens Control Center,
+                        // settings; the status pill's button opens Control Center,
                         // which holds a button for Android's system settings.
                         onOpenAppSettings = openAppSettings,
                         onIdleChange = { isTopShelfIdle = it },
@@ -474,7 +474,6 @@ private fun PearTvLauncherApp(
                         ControlCenter(
                             backdropLayer = backdropLayer,
                             onClose = { controlCenterOpen = false },
-                            onOpenAppSettings = openAppSettings,
                         )
                     }
                 }

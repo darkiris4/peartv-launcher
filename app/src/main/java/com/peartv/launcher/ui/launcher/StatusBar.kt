@@ -1,14 +1,10 @@
 package com.peartv.launcher.ui.launcher
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,20 +18,19 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Icon
+import com.peartv.launcher.ui.controlcenter.Glyph
+import com.peartv.launcher.ui.controlcenter.GlyphIcon
+import com.peartv.launcher.ui.controlcenter.ProfilePicture
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedIconButton
 import androidx.tv.material3.OutlinedIconButtonDefaults
 import androidx.tv.material3.Text
-import com.peartv.tvkit.focus.FocusGainMillis
-import com.peartv.tvkit.focus.FocusLossMillis
 import com.peartv.tvkit.focus.directionFromKey
 import com.peartv.tvkit.sound.LocalTvSounds
 import kotlinx.coroutines.delay
@@ -98,13 +93,8 @@ fun StatusBar(
             )
             var isGearFocused by remember { mutableStateOf(false) }
             val sounds = LocalTvSounds.current
-            val gearRotation by animateFloatAsState(
-                targetValue = if (isGearFocused) 180f else 0f,
-                animationSpec = tween(if (isGearFocused) FocusGainMillis else FocusLossMillis),
-                label = "settingsGearRotation",
-            )
             // OutlinedIconButton, not IconButton — user-directed: a ring/outline
-            // selector around the gear, not a solid filled circle. The button's
+            // selector around the button, not a solid filled circle. The button's
             // own default focused state fills the container solid (same color as
             // its own focused border, so the ring became invisible) — forced
             // transparent here so only the border ring shows.
@@ -128,13 +118,9 @@ fun StatusBar(
                         onFocusChange(it.isFocused)
                     },
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Settings,
-                    contentDescription = "Settings",
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.graphicsLayer { rotationZ = gearRotation },
-                )
+                GlyphIcon(Glyph.Toggles, MaterialTheme.colorScheme.onBackground, 22.dp)
             }
+            ProfilePicture(32.dp)
         }
         if (!isLiquidGlass()) LiquidGlassTopHighlight()
     }

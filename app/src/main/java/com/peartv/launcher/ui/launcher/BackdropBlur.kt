@@ -87,7 +87,7 @@ val CollapsedBlurRadius: Dp = 72.dp
  * no moving art to hold legibility against, so it can read as a more fully
  * frosted panel than the dock's own motion-tuned blur.
  */
-val SettingsBlurRadius: Dp = 56.dp
+val SettingsBlurRadius: Dp = 17.5.dp
 
 /**
  * Linear factor [backdropBlur] shrinks the captured region by before blurring
@@ -164,6 +164,7 @@ fun Modifier.backdropBlur(
     cornerRadius: Dp? = null,
     overlay: Boolean = false,
     restingTint: Color = Color.Transparent,
+    look: GlassLook = DockGlass,
 ): Modifier = composed {
     val transparencyEffectsEnabled = LocalTransparencyEffectsEnabled.current
     val scratch = rememberGraphicsLayer()
@@ -185,7 +186,7 @@ fun Modifier.backdropBlur(
     val paneMatrix = remember { Matrix() }
     // The pre-blurred copy matches only the light blur over a resting hero.
     val cached = host?.artwork?.takeIf {
-        transparencyEffectsEnabled && host.heroResting && blurRadius <= DockBlurRadius + 0.5.dp
+        transparencyEffectsEnabled && host.heroResting && blurRadius <= DockBlurRadius + 0.5.dp && look == DockGlass
     }
     this
         .onGloballyPositioned {
@@ -199,7 +200,7 @@ fun Modifier.backdropBlur(
                 if (cached != null && clear != null) {
                     pane.shape(
                         size, radius, screen.toSize(), originInWindow.x, originInWindow.y,
-                        restingTint = restingTint.toArgb(),
+                        restingTint = restingTint.toArgb(), look = look,
                     )
                     val picture = BitmapShader(clear, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
                     val fades = fadeShader(cached.fades, screen.height.toFloat())
@@ -229,12 +230,12 @@ fun Modifier.backdropBlur(
                     }
                 }
                 // Live: the capture, with a margin for the edge and the blur to draw on.
-                val frost = LiquidGlassSpec.Frost * screenWidth / 1920f
+                val frost = look.frost * screenWidth / 1920f
                 // The deviation the quarter-size frosted blur would have here.
                 val frosted = (0.57735f * blurRadius.toPx() / BlurDownscale + 0.5f) * BlurDownscale
                 val remaining = 1f - amount
                 val deviation = frost + (frosted - frost).coerceAtLeast(0f) * remaining * remaining
-                val reach = ceil(pane.reach(screenWidth, amount, deviation)).toInt()
+                val reach = ceil(pane.reach(screenWidth, amount, deviation, look)).toInt()
                 // Only what is on screen is recorded: beyond it the layer would
                 // be empty, and the blur would draw that darkness into the pane.
                 val left = (originInWindow.x - reach).coerceAtLeast(0f).toInt()
@@ -245,7 +246,7 @@ fun Modifier.backdropBlur(
                 pane.shape(
                     size, radius, screen.toSize(), originInWindow.x, originInWindow.y,
                     originInWindow.x - left, originInWindow.y - top, amount, tint.toArgb(),
-                    restingTint.toArgb(),
+                    restingTint.toArgb(), look,
                 )
                 scratch.renderEffect = pane.effect(deviation).asComposeRenderEffect()
                 scratch.clip = true

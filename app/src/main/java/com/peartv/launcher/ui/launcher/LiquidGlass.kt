@@ -34,6 +34,24 @@ object LiquidGlassSpec {
     const val TrayShowThrough = 0.80f
 }
 
+/** How one kind of pane is shaped, in pixels of a 1920 wide screen. */
+data class GlassLook(
+    val frost: Float,
+    val edgeWidth: Float,
+    val bend: Float,
+    val rimLight: Float,
+    val glow: Float,
+)
+
+/** The dock, tray and status panel. */
+val DockGlass = GlassLook(
+    LiquidGlassSpec.Frost, LiquidGlassSpec.EdgeWidth, LiquidGlassSpec.Bend,
+    LiquidGlassSpec.RimLight, LiquidGlassSpec.InnerGlow,
+)
+
+/** Control Center and the Options popover: a frosted pane with a bright rim and no bending. */
+val MenuGlass = GlassLook(frost = 13f, edgeWidth = 0f, bend = 0f, rimLight = 1f, glow = 0f)
+
 private const val ReferenceWidth = 1920f
 
 private const val Source = """
@@ -62,7 +80,7 @@ half4 main(float2 position) {
         : (q.x > q.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
     normal *= sign(relative);
     float depth = max(-distance, 0.0);
-    float edge = clamp(1.0 - depth / edgeWidth, 0.0, 1.0);
+    float edge = edgeWidth > 0.0 ? clamp(1.0 - depth / edgeWidth, 0.0, 1.0) : 0.0;
     float2 reached = position + normal * (bend * pow(edge, 2.2));
     // Nothing exists past the screen's edge for the pane to bend into view.
     // Premultiplied throughout: the picture may be see-through, as while it
@@ -105,6 +123,7 @@ class LiquidGlassShader {
         amount: Float = 1f,
         frostTint: Int = 0,
         restingTint: Int = 0,
+        look: GlassLook = DockGlass,
     ) {
         val unit = screen.width / ReferenceWidth
         // The screen's edges in the coordinates the picture is supplied in.
@@ -117,11 +136,11 @@ class LiquidGlassShader {
         shader.setFloatUniform("origin", originX, originY)
         shader.setFloatUniform("size", size.width, size.height)
         shader.setFloatUniform("radius", radius.coerceAtMost(minOf(size.width, size.height) / 2f))
-        shader.setFloatUniform("edgeWidth", LiquidGlassSpec.EdgeWidth * unit)
-        shader.setFloatUniform("bend", LiquidGlassSpec.Bend * unit * amount)
-        shader.setFloatUniform("rimLight", LiquidGlassSpec.RimLight * amount)
+        shader.setFloatUniform("edgeWidth", look.edgeWidth * unit)
+        shader.setFloatUniform("bend", look.bend * unit * amount)
+        shader.setFloatUniform("rimLight", look.rimLight * amount)
         shader.setFloatUniform("rimWidth", LiquidGlassSpec.RimWidth * unit)
-        shader.setFloatUniform("glow", LiquidGlassSpec.InnerGlow * amount)
+        shader.setFloatUniform("glow", look.glow * amount)
         shader.setFloatUniform("lift", LiquidGlassSpec.DarkArtworkLift * amount)
         // The tint eases from the frost's own to the one clear glass keeps, so
         // text on a menu stays readable over bright artwork.
@@ -154,8 +173,8 @@ class LiquidGlassShader {
     }
 
     /** How far outside a pane its edge, or a blur of [deviation], reaches for the picture. */
-    fun reach(screenWidth: Float, amount: Float, deviation: Float): Float =
-        maxOf((LiquidGlassSpec.Bend * amount + 8f) * screenWidth / ReferenceWidth, 2f * deviation)
+    fun reach(screenWidth: Float, amount: Float, deviation: Float, look: GlassLook = DockGlass): Float =
+        maxOf((look.bend * amount + 8f) * screenWidth / ReferenceWidth, 2f * deviation)
 }
 
 /**

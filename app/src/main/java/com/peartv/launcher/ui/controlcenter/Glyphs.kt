@@ -17,8 +17,10 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 
-/** The small drawn symbols on Control Center's tiles. */
-internal enum class Glyph { Moon, Wifi, Timer, Speaker, Display, Bluetooth, Gear, Tiles }
+/** The small drawn symbols on Control Center's tiles and the popover's rows. */
+internal enum class Glyph {
+    Moon, Wifi, Timer, Gear, Display, Power, Audio, Gamepad, Accessibility, Search, Toggles, Remove,
+}
 
 @Composable
 internal fun GlyphIcon(glyph: Glyph, color: Color, size: Dp, modifier: Modifier = Modifier) {
@@ -51,38 +53,57 @@ internal fun GlyphIcon(glyph: Glyph, color: Color, size: Dp, modifier: Modifier 
                 drawLine(color, Offset(s * 0.5f, s * 0.54f), Offset(s * 0.64f, s * 0.6f), line.width, StrokeCap.Round)
                 drawLine(color, Offset(s * 0.4f, s * 0.06f), Offset(s * 0.6f, s * 0.06f), line.width, StrokeCap.Round)
             }
-            Glyph.Speaker -> {
-                val cone = Path().apply {
-                    moveTo(s * 0.1f, s * 0.38f); lineTo(s * 0.32f, s * 0.38f); lineTo(s * 0.55f, s * 0.18f)
-                    lineTo(s * 0.55f, s * 0.82f); lineTo(s * 0.32f, s * 0.62f); lineTo(s * 0.1f, s * 0.62f); close()
-                }
-                drawPath(cone, color, style = Fill)
-                for (radius in listOf(0.2f, 0.36f)) {
-                    drawArc(
-                        color, startAngle = -45f, sweepAngle = 90f, useCenter = false,
-                        topLeft = Offset(s * 0.55f - s * radius, s * 0.5f - s * radius),
-                        size = Size(s * radius * 2, s * radius * 2), style = line,
-                    )
-                }
-            }
             Glyph.Display -> {
                 drawRoundRect(color, Offset(s * 0.06f, s * 0.14f), Size(s * 0.88f, s * 0.58f), CornerRadius(s * 0.08f), style = line)
                 drawLine(color, Offset(s * 0.5f, s * 0.72f), Offset(s * 0.5f, s * 0.88f), line.width, StrokeCap.Round)
                 drawLine(color, Offset(s * 0.3f, s * 0.88f), Offset(s * 0.7f, s * 0.88f), line.width, StrokeCap.Round)
             }
-            Glyph.Bluetooth -> {
-                val rune = Path().apply {
-                    moveTo(s * 0.28f, s * 0.3f); lineTo(s * 0.72f, s * 0.7f); lineTo(s * 0.5f, s * 0.9f)
-                    lineTo(s * 0.5f, s * 0.1f); lineTo(s * 0.72f, s * 0.3f); lineTo(s * 0.28f, s * 0.7f)
-                }
-                drawPath(rune, color, style = line)
-            }
             Glyph.Gear -> drawGear(color, s)
-            Glyph.Tiles -> {
-                val tile = s * 0.36f
-                for (x in listOf(0.1f, 0.54f)) for (y in listOf(0.1f, 0.54f)) {
-                    drawRoundRect(color, Offset(s * x, s * y), Size(tile, tile), CornerRadius(s * 0.1f), style = Fill)
+            Glyph.Power -> {
+                drawArc(
+                    color, startAngle = -60f, sweepAngle = 300f, useCenter = false,
+                    topLeft = Offset(s * 0.14f, s * 0.2f), size = Size(s * 0.72f, s * 0.72f), style = line,
+                )
+                drawLine(color, Offset(s * 0.5f, s * 0.06f), Offset(s * 0.5f, s * 0.5f), line.width, StrokeCap.Round)
+            }
+            Glyph.Audio -> {
+                drawArc(
+                    color, startAngle = 125f, sweepAngle = 290f, useCenter = false,
+                    topLeft = Offset(s * 0.08f, s * 0.04f), size = Size(s * 0.84f, s * 0.84f), style = line,
+                )
+                val triangle = Path().apply {
+                    moveTo(s * 0.5f, s * 0.58f); lineTo(s * 0.74f, s * 0.92f); lineTo(s * 0.26f, s * 0.92f); close()
                 }
+                drawPath(triangle, color, style = Fill)
+            }
+            Glyph.Gamepad -> {
+                drawRoundRect(color, Offset(s * 0.06f, s * 0.26f), Size(s * 0.88f, s * 0.48f), CornerRadius(s * 0.24f), style = line)
+                drawLine(color, Offset(s * 0.27f, s * 0.38f), Offset(s * 0.27f, s * 0.62f), line.width, StrokeCap.Round)
+                drawLine(color, Offset(s * 0.15f, s * 0.5f), Offset(s * 0.39f, s * 0.5f), line.width, StrokeCap.Round)
+                drawCircle(color, radius = s * 0.045f, center = Offset(s * 0.68f, s * 0.43f))
+                drawCircle(color, radius = s * 0.045f, center = Offset(s * 0.78f, s * 0.57f))
+            }
+            Glyph.Accessibility -> {
+                drawCircle(color, radius = s * 0.42f, center = Offset(s * 0.5f, s * 0.5f), style = line)
+                drawCircle(color, radius = s * 0.06f, center = Offset(s * 0.5f, s * 0.28f))
+                drawLine(color, Offset(s * 0.27f, s * 0.43f), Offset(s * 0.73f, s * 0.43f), line.width, StrokeCap.Round)
+                drawLine(color, Offset(s * 0.5f, s * 0.43f), Offset(s * 0.5f, s * 0.6f), line.width, StrokeCap.Round)
+                drawLine(color, Offset(s * 0.5f, s * 0.6f), Offset(s * 0.38f, s * 0.78f), line.width, StrokeCap.Round)
+                drawLine(color, Offset(s * 0.5f, s * 0.6f), Offset(s * 0.62f, s * 0.78f), line.width, StrokeCap.Round)
+            }
+            Glyph.Search -> {
+                drawCircle(color, radius = s * 0.28f, center = Offset(s * 0.43f, s * 0.43f), style = line)
+                drawLine(color, Offset(s * 0.64f, s * 0.64f), Offset(s * 0.9f, s * 0.9f), line.width, StrokeCap.Round)
+            }
+            Glyph.Toggles -> {
+                drawRoundRect(color, Offset(s * 0.08f, s * 0.14f), Size(s * 0.84f, s * 0.3f), CornerRadius(s * 0.15f), style = line)
+                drawCircle(color, radius = s * 0.07f, center = Offset(s * 0.72f, s * 0.29f))
+                drawRoundRect(color, Offset(s * 0.08f, s * 0.56f), Size(s * 0.84f, s * 0.3f), CornerRadius(s * 0.15f), style = line)
+                drawCircle(color, radius = s * 0.07f, center = Offset(s * 0.28f, s * 0.71f))
+            }
+            Glyph.Remove -> {
+                drawCircle(color, radius = s * 0.42f, center = Offset(s * 0.5f, s * 0.5f), style = line)
+                drawLine(color, Offset(s * 0.3f, s * 0.5f), Offset(s * 0.7f, s * 0.5f), line.width, StrokeCap.Round)
             }
         }
     }

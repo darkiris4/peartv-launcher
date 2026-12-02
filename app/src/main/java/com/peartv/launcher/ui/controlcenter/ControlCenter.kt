@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +54,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.peartv.launcher.ui.launcher.backdropBlur
+import com.peartv.launcher.ui.launcher.MenuGlass
 import com.peartv.launcher.ui.launcher.isLiquidGlass
 import com.peartv.tvkit.sound.LocalTvSounds
 import kotlinx.coroutines.delay
@@ -59,25 +63,32 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val PanelWidth = 304.dp
+private val ColumnWidth = 112.dp
 private val Gap = 10.dp
-private val ColumnWidth = (PanelWidth - Gap) / 2
-private val CapsuleHeight = 56.dp
+private val PanelWidth = ColumnWidth * 2 + Gap
+private val CapsuleHeight = 49.dp
 private val SquareHeight = CapsuleHeight * 2 + Gap
-private val TileCorner = 28.dp
-private val RoundSize = 60.dp
+private val TileCorner = 26.dp
+private val RoundSize = 48.dp
 private val DropIn = 16.dp
+private val HeaderTop = 31.dp
+private val HeaderButton = 28.dp
+private val HeaderGap = 27.dp
 
 private val FocusedText = Color(0xFF111111)
-private val PaneTint = Color.Black.copy(alpha = 0.32f)
+private val PaneTint = Color.Black.copy(alpha = 0.47f)
 private val SolidPane = Color(0xE61C1C1E)
+private val WifiBlue = Color(0xFF3B9BFF)
+
+/** Android's Do Not Disturb screen, and the global search screen; either may be missing on a TV build. */
+private const val DoNotDisturbSettings = "android.settings.ZEN_MODE_PRIORITY_SETTINGS"
+private const val GlobalSearch = "android.search.action.GLOBAL_SEARCH"
 
 private val TimeFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
-private val DateFormat = DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.getDefault())
 
 /**
  * tvOS-style Control Center: glass tiles, no panel behind them, under the
- * status panel's place at the top right, over a dimmed home screen. Back
+ * status row's place at the top right, over a slightly dimmed home screen. Back
  * closes it and focus cannot leave it. The tiles are glass over [backdropLayer],
  * the same picture the tray and the status panel use.
  */
@@ -85,7 +96,6 @@ private val DateFormat = DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.getD
 fun ControlCenter(
     backdropLayer: GraphicsLayer,
     onClose: () -> Unit,
-    onOpenAppSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -120,10 +130,13 @@ fun ControlCenter(
     }
 
     // Opens a system screen and closes Control Center behind it.
-    val open: (String) -> Unit = { action ->
-        val started = runCatching {
-            context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.isSuccess
+    // Tries each screen in turn: not every TV build has every one.
+    val open: (String) -> Unit = { actions ->
+        val started = actions.split('|').any { action ->
+            runCatching {
+                context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.isSuccess
+        }
         if (started) onClose() else message = "Not available on this TV"
     }
 
@@ -131,10 +144,10 @@ fun ControlCenter(
         Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = shown.value.coerceIn(0f, 1f) * 0.6f }
+                .graphicsLayer { alpha = shown.value.coerceIn(0f, 1f) * 0.2f }
                 .background(Color.Black),
         )
-        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.TopEnd) {
+        Box(Modifier.fillMaxSize().padding(top = HeaderTop, end = 24.dp), contentAlignment = Alignment.TopEnd) {
             Column(
                 Modifier
                     .width(PanelWidth)
@@ -148,10 +161,11 @@ fun ControlCenter(
                     .focusGroup(),
                 verticalArrangement = Arrangement.spacedBy(Gap),
             ) {
-                Header(backdropLayer, now.format(TimeFormat), LocalDate.now().format(DateFormat))
+                Header(now.format(TimeFormat))
+                Spacer(Modifier.height(HeaderGap - Gap))
                 Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
                     Tile(
-                        backdropLayer, "Sleep", null, Glyph.Moon,
+                        backdropLayer, "Power Off", null, Glyph.Power,
                         Modifier.width(ColumnWidth).height(SquareHeight).focusRequester(first),
                         corner = TileCorner, square = true,
                     ) {
@@ -165,39 +179,45 @@ fun ControlCenter(
                         Tile(
                             backdropLayer, "Wi-Fi", connection(context), Glyph.Wifi,
                             Modifier.width(ColumnWidth).height(CapsuleHeight),
+                            glyphColor = WifiBlue,
                         ) { open(Settings.ACTION_WIFI_SETTINGS) }
                         Tile(
-                            backdropLayer, "Sleep timer", if (remaining > 0) "$remaining min" else "Off", Glyph.Timer,
+                            backdropLayer, "Do Not\nDisturb", null, Glyph.Moon,
                             Modifier.width(ColumnWidth).height(CapsuleHeight),
-                        ) {
-                            SleepControls.cycleTimer(context, remaining)
-                            if (!SleepControls.isAdmin(context)) message = "Needs device admin to lock the screen"
-                        }
+                        ) { open(DoNotDisturbSettings + "|" + Settings.ACTION_SOUND_SETTINGS) }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
                     Tile(
-                        backdropLayer, "Sound", null, Glyph.Speaker,
+                        backdropLayer, "Audio", null, Glyph.Audio,
                         Modifier.width(ColumnWidth).height(CapsuleHeight),
                     ) { open(Settings.ACTION_SOUND_SETTINGS) }
                     Tile(
-                        backdropLayer, "Display", null, Glyph.Display,
+                        backdropLayer,
+                        if (remaining > 0) "Sleep timer" else "Sleep\nTimer",
+                        if (remaining > 0) "$remaining min" else null,
+                        Glyph.Timer,
                         Modifier.width(ColumnWidth).height(CapsuleHeight),
-                    ) { open(Settings.ACTION_DISPLAY_SETTINGS) }
+                    ) {
+                        SleepControls.cycleTimer(context, remaining)
+                        if (!SleepControls.isAdmin(context)) message = "Needs device admin to lock the screen"
+                    }
                 }
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    RoundButton(backdropLayer, "Bluetooth", Glyph.Bluetooth, onFocus = { caption = it }) {
+                    RoundButton(backdropLayer, "Controllers", Glyph.Gamepad, onFocus = { caption = it }) {
                         open(Settings.ACTION_BLUETOOTH_SETTINGS)
+                    }
+                    RoundButton(backdropLayer, "Accessibility", Glyph.Accessibility, onFocus = { caption = it }) {
+                        open(Settings.ACTION_ACCESSIBILITY_SETTINGS)
                     }
                     RoundButton(backdropLayer, "Android Settings", Glyph.Gear, onFocus = { caption = it }) {
                         open(Settings.ACTION_SETTINGS)
                     }
-                    RoundButton(backdropLayer, "PearTV Settings", Glyph.Tiles, onFocus = { caption = it }) {
-                        onClose()
-                        onOpenAppSettings()
+                    RoundButton(backdropLayer, "Search", Glyph.Search, onFocus = { caption = it }) {
+                        open(GlobalSearch + "|" + Settings.ACTION_SETTINGS)
                     }
                 }
                 Text(
@@ -214,16 +234,24 @@ fun ControlCenter(
     }
 }
 
+/**
+ * The row above the tiles: the time at the panel's left edge, the Control
+ * Center button (lit while it is open) and the profile picture at the right.
+ */
 @Composable
-private fun Header(layer: GraphicsLayer, time: String, date: String) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .pane(layer, TileCorner, focused = false)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+private fun Header(time: String) {
+    Row(
+        Modifier.fillMaxWidth().height(HeaderButton),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(text = time, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
-        Text(text = date, color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium)
+        Text(text = time, color = Color.White, fontSize = 14.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(HeaderButton).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                GlyphIcon(Glyph.Toggles, FocusedText, 16.dp)
+            }
+            ProfilePicture(HeaderButton)
+        }
     }
 }
 
@@ -237,6 +265,7 @@ private fun Tile(
     modifier: Modifier,
     corner: Dp = CapsuleHeight / 2,
     square: Boolean = false,
+    glyphColor: Color? = null,
     onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -255,20 +284,24 @@ private fun Tile(
             onClick()
         }
     if (square) {
-        Column(body.padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            GlyphIcon(glyph, main, 32.dp)
-            Text(text = title, color = main, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Column(
+            body.padding(top = 21.dp, bottom = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            GlyphIcon(glyph, main, 47.dp)
+            Text(text = title, color = main, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     } else {
         Row(
-            body.padding(start = 16.dp, end = 12.dp),
+            body.padding(start = 10.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            GlyphIcon(glyph, main, 22.dp)
+            GlyphIcon(glyph, if (focused) FocusedText else glyphColor ?: Color.White, 21.dp)
             Column {
-                Text(text = title, color = main, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                if (subtitle != null) Text(text = subtitle, color = secondary, fontSize = 12.sp, maxLines = 1)
+                Text(text = title, color = main, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, lineHeight = 13.sp)
+                if (subtitle != null) Text(text = subtitle, color = secondary, fontSize = 11.sp, maxLines = 1, lineHeight = 13.sp)
             }
         }
     }
@@ -299,7 +332,7 @@ private fun RoundButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        GlyphIcon(glyph, if (focused) FocusedText else Color.White, 26.dp)
+        GlyphIcon(glyph, if (focused) FocusedText else Color.White, 24.dp)
     }
 }
 
@@ -307,7 +340,7 @@ private fun RoundButton(
 @Composable
 private fun Modifier.pane(layer: GraphicsLayer, corner: Dp, focused: Boolean): Modifier = when {
     focused -> this.background(Color.White, RoundedCornerShape(corner))
-    isLiquidGlass() -> this.backdropBlur(layer, Color.Transparent, cornerRadius = corner, restingTint = PaneTint)
+    isLiquidGlass() -> this.backdropBlur(layer, Color.Transparent, cornerRadius = corner, restingTint = PaneTint, look = MenuGlass)
     else -> this.background(SolidPane, RoundedCornerShape(corner))
 }
 
@@ -320,5 +353,20 @@ private fun connection(context: Context): String {
         capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Connected"
         capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
         else -> "Connected"
+    }
+}
+
+/** The profile picture: a plain silhouette until the TV has a user picture to show. */
+@Composable
+internal fun ProfilePicture(size: Dp) {
+    Box(
+        Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Brush.linearGradient(listOf(Color(0xFF7D6A55), Color(0xFF3C342C)))),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Box(Modifier.padding(bottom = size * 0.08f).size(size * 0.7f, size * 0.46f).background(Color(0xFFD8C3A8), CircleShape))
+        Box(Modifier.align(Alignment.TopCenter).padding(top = size * 0.16f).size(size * 0.38f).background(Color(0xFFD8C3A8), CircleShape))
     }
 }

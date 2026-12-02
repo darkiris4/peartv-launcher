@@ -5,7 +5,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -19,6 +22,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.peartv.launcher.ui.controlcenter.Glyph
+import com.peartv.launcher.ui.controlcenter.GlyphIcon
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -96,9 +104,11 @@ fun OptionsMenu(
     val bleed = if (liquid) GlassBleed else 0.dp
     val positionProvider = remember(tileBoundsInWindow, density, bleed) {
         val marginPx = with(density) { 16.dp.roundToPx() }
-        TileAnchoredPositionProvider(tileBoundsInWindow, marginPx, with(density) { bleed.roundToPx() })
+        TileAnchoredPositionProvider(
+            tileBoundsInWindow, marginPx, with(density) { bleed.roundToPx() }, with(density) { PopoverRaise.roundToPx() },
+        )
     }
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(PopoverCorner)
 
     Popup(
         popupPositionProvider = positionProvider,
@@ -112,17 +122,21 @@ fun OptionsMenu(
             verticalArrangement = Arrangement.spacedBy(2.dp),
             modifier = Modifier
                 .padding(bleed)
-                .width(320.dp)
+                .width(220.dp)
+                .shadow(14.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.3f))
                 .panelClip(shape, liquid)
                 .then(
                     if (liquid) {
-                        Modifier.backdropBlur(
-                            backdropLayer,
-                            tint = Color.Transparent,
-                            cornerRadius = 24.dp,
-                            overlay = true,
-                            restingTint = Color.Black.copy(alpha = 0.30f),
-                        )
+                        Modifier
+                            .backdropBlur(
+                                backdropLayer,
+                                tint = Color.Transparent,
+                                cornerRadius = PopoverCorner,
+                                overlay = true,
+                                restingTint = Color.Black.copy(alpha = 0.31f),
+                                look = MenuGlass,
+                            )
+                            .border(2.dp, Color.White.copy(alpha = 0.5f), shape)
                     } else {
                         Modifier.background(MaterialTheme.colorScheme.surface)
                     },
@@ -130,13 +144,13 @@ fun OptionsMenu(
                 .padding(8.dp),
         ) {
             if (!showMoveTo) {
-                OptionRow(text = "Edit Home Screen", onClick = onEditHomeScreen, requestInitialFocus = true)
+                OptionRow(text = "Edit Home Screen", glyph = Glyph.Display, iconSlot = true, onClick = onEditHomeScreen, requestInitialFocus = true)
                 // Folders can't nest into another folder or be deleted the
                 // same way an app is (Decisions Log-equivalent, user-
                 // directed) — a folder target only ever gets to rearrange.
                 if (!isFolderTarget) {
-                    OptionRow(text = "Move to…", trailingChevron = true, onClick = { showMoveTo = true })
-                    OptionRow(text = "Delete App", textColor = MaterialTheme.colorScheme.error, onClick = onDeleteApp)
+                    OptionRow(text = "Move to…", iconSlot = true, trailingChevron = true, onClick = { showMoveTo = true })
+                    OptionRow(text = "Delete App", glyph = Glyph.Remove, iconSlot = true, textColor = MaterialTheme.colorScheme.error, onClick = onDeleteApp)
                 }
             } else {
                 if (isInsideFolder) {
@@ -162,10 +176,18 @@ fun OptionsMenu(
 /** Room around the clear glass popover for the edge to draw the picture beyond it. */
 private val GlassBleed = 56.dp
 
+private val PopoverCorner = 19.dp
+private val RowCorner = 14.dp
+private val RowHeight = 31.dp
+
+/** How far above the pressed tile's top edge the popover starts, so it overlaps the dock's rim. */
+private val PopoverRaise = 30.dp
+
 private class TileAnchoredPositionProvider(
     private val tileBounds: IntRect,
     private val marginPx: Int,
     private val bleedPx: Int,
+    private val raisePx: Int,
 ) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
@@ -182,7 +204,7 @@ private class TileAnchoredPositionProvider(
             (tileBounds.left - marginPx - contentWidth).coerceAtLeast(0)
         }
         val maxY = (windowSize.height - contentHeight - marginPx).coerceAtLeast(0)
-        val y = tileBounds.top.coerceIn(0, maxY)
+        val y = (tileBounds.top - raisePx).coerceIn(0, maxY)
         return IntOffset(x - bleedPx, y - bleedPx)
     }
 }
@@ -194,6 +216,8 @@ private fun OptionRow(
     modifier: Modifier = Modifier,
     trailingChevron: Boolean = false,
     textColor: Color = MaterialTheme.colorScheme.onSurface,
+    glyph: Glyph? = null,
+    iconSlot: Boolean = false,
     requestInitialFocus: Boolean = false,
     onClick: () -> Unit,
 ) {
@@ -222,12 +246,13 @@ private fun OptionRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .height(RowHeight)
+            .clip(RoundedCornerShape(RowCorner))
             .background(backgroundColor)
             .focusRequester(focusRequester)
             .tvOSFocusable(
                 focusedScale = 1f,
-                cornerRadius = 18.dp,
+                cornerRadius = RowCorner,
                 // onSurface, not the Color.White default — same reasoning as
                 // focusedBackground above: a white glow reads fine against
                 // dark theme's near-black popover but disappears against
@@ -238,11 +263,17 @@ private fun OptionRow(
                 onFocusChange = { isFocused = it },
                 onClick = onClick,
             )
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 10.dp),
     ) {
-        Text(text = text, color = contentColor, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        if (glyph != null) {
+            GlyphIcon(glyph, contentColor, 14.dp)
+        } else if (iconSlot) {
+            Spacer(Modifier.width(14.dp))
+        }
+        if (glyph != null || iconSlot) Spacer(Modifier.width(7.dp))
+        Text(text = text, color = contentColor, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
         if (trailingChevron) {
-            Text(text = "›", color = contentColor, style = MaterialTheme.typography.titleMedium)
+            Text(text = "›", color = contentColor, fontSize = 13.sp)
         }
     }
 

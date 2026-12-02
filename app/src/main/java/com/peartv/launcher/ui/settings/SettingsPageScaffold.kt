@@ -117,7 +117,7 @@ private fun settingsPanelTint(): Color {
     return baseTint.copy(alpha = alpha)
 }
 
-private const val SettingsPanelTintAlphaDark = 0.62f
+private const val SettingsPanelTintAlphaDark = 0.45f
 private const val SettingsPanelTintAlphaLight = 0.72f
 
 val SettingsHorizontalPadding = 64.dp

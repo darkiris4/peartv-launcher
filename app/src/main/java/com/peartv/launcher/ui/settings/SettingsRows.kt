@@ -2,8 +2,6 @@ package com.peartv.launcher.ui.settings
 
 import com.peartv.launcher.ui.launcher.isLiquidGlass
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.foundation.border
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -133,7 +131,7 @@ private fun SettingsRowShell(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     // Under clear glass the dark theme's rows are panes of glass: a faint white
-    // fill with a lit rim, and solid white with dark text when focused.
+    // fill, and solid white with dark text when focused.
     val glass = isLiquidGlass() && MaterialTheme.colorScheme.background.luminance() < 0.5f
     val focusedBackground = if (glass) Color.White else MaterialTheme.colorScheme.onSurface
     val unfocusedBackground = if (glass) GlassRowFill else MaterialTheme.settingsRowFill()
@@ -163,13 +161,6 @@ private fun SettingsRowShell(
             .fillMaxWidth()
             .clip(RoundedCornerShape(SettingsRowCornerRadius))
             .background(backgroundColor)
-            .then(
-                if (glass && !isFocused) {
-                    Modifier.border(1.dp, GlassRowRim, RoundedCornerShape(SettingsRowCornerRadius))
-                } else {
-                    Modifier
-                },
-            )
             // See [LocalSettingsInitialFocusGraceActive]'s own doc — every
             // row, not just whichever one carries [settingsInitialFocus],
             // stays unfocusable until the page's own grace window closes,
@@ -334,11 +325,8 @@ fun SettingsInfoRow(
 /** Focus-pill background swap duration — deliberately tiny (see [SettingsRowShell]). */
 private const val SettingsRowFocusMillis = 70
 
-private val GlassRowFill = Color.White.copy(alpha = 0.14f)
+private val GlassRowFill = Color.White.copy(alpha = 0.25f)
 private val GlassFocusedText = Color(0xFF111111)
-
-/** The lit edge of a glass row: bright along the top, faint below. */
-private val GlassRowRim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.06f)))
 
 val SettingsRowCornerRadius = 28.dp
 val SettingsRowHorizontalPadding = 28.dp
