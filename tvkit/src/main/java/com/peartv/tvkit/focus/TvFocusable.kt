@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
@@ -89,11 +90,24 @@ private const val FocusShadowScaleDark = 0.16f
 private val FocusShadowColor = Color.Black
 private val FocusHighlightColor = Color.White
 
-/** [FocusHighlightColor]'s own strength at full focus — kept subtle, a rim not a border. */
-private const val FocusHighlightAlpha = 0.5f
+/**
+ * The soft light on a focused tile, like a studio light above and to the left:
+ * an elliptical glow of [FocusHighlightColor] whose centre lies [HighlightCentreAcross]
+ * of the way across and [HighlightCentreDown] of the height down (negative: above the
+ * tile), reaching [HighlightWidth] of the width and [HighlightDepth] of the height. It
+ * is [HighlightPeak] white at its centre and fades to nothing.
+ */
+private const val HighlightPeak = 0.50f
+private const val HighlightCentreAcross = 0.30f
+private const val HighlightCentreDown = -0.35f
+private const val HighlightWidth = 0.60f
+private const val HighlightDepth = 0.95f
 
-/** Width of the top-left highlight rim drawn in [tvOSFocusable]'s own trailing `drawWithContent`. */
-private val FocusHighlightStrokeWidth = 1.5.dp
+/** A thin edge all round a focused tile: how bright it is along the top, the sides and the bottom. */
+private const val EdgeTop = 0.60f
+private const val EdgeSides = 0.30f
+private const val EdgeBottom = 0.55f
+private val FocusHighlightStrokeWidth = 0.5.dp
 
 /**
  * How far an *unfocused* focusable steps back while a sibling holds focus —
@@ -105,8 +119,8 @@ private val FocusHighlightStrokeWidth = 1.5.dp
  */
 private const val UnfocusedDimAlpha = 0.72f
 
-/** How much of that step back is shown, as black over the tile: 0.6 of the 28% step is about 17% darker. */
-private const val UnfocusedDarkening = 0.6f
+/** How dark an unfocused tile is, as black laid over it. */
+private const val UnfocusedDarkness = 0.10f
 
 // Public: per-tile focus labels and other focus-linked fades reuse these
 // durations rather than introducing constants that could drift out of step.
@@ -415,35 +429,42 @@ fun Modifier.tvOSFocusable(
         .drawWithContent {
             drawContent()
             val dim = 1f - contentDim.value
-            if (dim > 0f) drawRect(Color.Black, alpha = dim * UnfocusedDarkening)
+            if (dim > 0f) drawRect(Color.Black, alpha = dim / (1f - UnfocusedDimAlpha) * UnfocusedDarkness)
         }
-        // The bevel's other half (see [FocusHighlightColor]'s own doc) — a
-        // thin bright rim along the tile's own top-left edge, diagonally
-        // faded out toward the bottom-right corner the cast shadow leans
-        // into, so both read as one directional light source rather than
-        // two independently-tuned effects. Chained *after* the graphicsLayer
-        // above (not before it) so this draw lands inside that layer's own
-        // transform/clip — it scales, tilts, and gets rounded-corner-clipped
-        // together with the tile's real content, not as a separate
-        // unclipped overlay. Cheap on purpose: a single stroked round-rect
-        // with a linear-gradient brush, no RenderEffect/blur — this runs on
-        // every focused tile, so it needs to stay light on Shield hardware
-        // the same way the rest of this file's effects were already tuned
-        // to.
+        // The light on a focused tile (see [HighlightPeak]) and a thin edge all
+        // round it. Chained *after* the graphicsLayer above so both land inside
+        // its transform and rounded clip, scaling and tilting with the tile.
+        // Cheap on purpose: a gradient fill and a gradient stroke, no blur.
         .drawWithContent {
             drawContent()
             if (elevateOnFocus && elevation.value > 0f) {
+                val focus = elevation.value
+                val radiusX = size.width * HighlightWidth
+                val radiusY = size.height * HighlightDepth
+                val centre = Offset(size.width * HighlightCentreAcross, size.height * HighlightCentreDown)
+                // A round gradient squashed into an ellipse.
+                withTransform({ scale(1f, radiusY / radiusX, pivot = centre) }) {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                FocusHighlightColor.copy(alpha = HighlightPeak * focus),
+                                FocusHighlightColor.copy(alpha = 0f),
+                            ),
+                            center = centre,
+                            radius = radiusX,
+                        ),
+                        topLeft = Offset(centre.x - radiusX, centre.y - radiusX),
+                        size = Size(radiusX * 2f, radiusX * 2f),
+                    )
+                }
                 val strokeWidthPx = FocusHighlightStrokeWidth.toPx()
                 val cornerRadiusPx = cornerRadius.toPx()
                 val inset = strokeWidthPx / 2f
                 drawRoundRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            FocusHighlightColor.copy(alpha = FocusHighlightAlpha * elevation.value),
-                            FocusHighlightColor.copy(alpha = 0f),
-                        ),
-                        start = Offset.Zero,
-                        end = Offset(size.width * 0.7f, size.height * 0.7f),
+                    brush = Brush.verticalGradient(
+                        0f to FocusHighlightColor.copy(alpha = EdgeTop * focus),
+                        0.5f to FocusHighlightColor.copy(alpha = EdgeSides * focus),
+                        1f to FocusHighlightColor.copy(alpha = EdgeBottom * focus),
                     ),
                     topLeft = Offset(inset, inset),
                     size = Size(size.width - strokeWidthPx, size.height - strokeWidthPx),

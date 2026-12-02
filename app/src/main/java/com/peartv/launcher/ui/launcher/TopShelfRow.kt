@@ -128,7 +128,7 @@ fun TopShelfRow(
                     // 1.08x, not the grid's 1.15x default (PRODUCT_SPEC.md
                     // §1.1) — a deliberate re-differentiation, not tied to
                     // tile size (dock and grid tiles always match exactly).
-                    focusedScale = 1.08f,
+                    focusedScale = 1.15f,
                     showFocusLabel = false,
                     modifier = Modifier
                         .width(tileWidth)
